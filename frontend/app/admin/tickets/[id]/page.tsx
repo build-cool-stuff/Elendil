@@ -5,10 +5,6 @@ import Link from "next/link"
 import { Card, Button } from "shared-components"
 import {
   ArrowLeft,
-  Clock,
-  AlertCircle,
-  CheckCircle,
-  XCircle,
   Send,
   User,
   Shield,
@@ -46,7 +42,7 @@ const statusColors: Record<string, string> = {
   open: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
   in_progress: "bg-blue-500/20 text-blue-300 border-blue-500/30",
   resolved: "bg-green-500/20 text-green-300 border-green-500/30",
-  closed: "bg-white/10 text-white/40 border-white/10",
+  closed: "bg-white/10 text-white/75 border-white/10",
 }
 
 const priorityColors: Record<string, string> = {
@@ -131,7 +127,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
     return (
       <div className="space-y-6">
         <Card variant="glass" className="p-12 text-center">
-          <p className="text-white/40">Ticket not found</p>
+          <p className="text-white/75">Ticket not found</p>
         </Card>
       </div>
     )
@@ -148,7 +144,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
         </Link>
         <div>
           <h1 className="text-xl font-bold text-white">{ticket.subject}</h1>
-          <p className="text-white/40 text-sm">
+          <p className="text-white/75 text-sm">
             From {ticket.users.full_name || ticket.users.email} &middot; {new Date(ticket.created_at).toLocaleString()}
           </p>
         </div>
@@ -158,7 +154,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
       <Card variant="glass" className="p-4">
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            <label className="text-white/40 text-xs font-medium block mb-1.5">Status</label>
+            <label className="text-white/75 text-xs font-medium block mb-1.5">Status</label>
             <div className="flex gap-1.5">
               {statusOptions.map((s) => (
                 <button
@@ -167,7 +163,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors capitalize border ${
                     ticket.status === s
                       ? statusColors[s]
-                      : "bg-white/5 text-white/40 border-white/5 hover:bg-white/10"
+                      : "bg-white/5 text-white/75 border-white/5 hover:bg-white/10"
                   }`}
                 >
                   {s.replace("_", " ")}
@@ -176,7 +172,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
             </div>
           </div>
           <div>
-            <label className="text-white/40 text-xs font-medium block mb-1.5">Priority</label>
+            <label className="text-white/75 text-xs font-medium block mb-1.5">Priority</label>
             <div className="flex gap-1.5">
               {priorityOptions.map((p) => (
                 <button
@@ -185,7 +181,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors capitalize border ${
                     ticket.priority === p
                       ? priorityColors[p]
-                      : "bg-white/5 text-white/40 border-white/5 hover:bg-white/10"
+                      : "bg-white/5 text-white/75 border-white/5 hover:bg-white/10"
                   }`}
                 >
                   {p}
@@ -194,7 +190,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
             </div>
           </div>
           <div className="ml-auto">
-            <label className="text-white/40 text-xs font-medium block mb-1.5">Contact</label>
+            <label className="text-white/75 text-xs font-medium block mb-1.5">Contact</label>
             <a
               href={`mailto:${ticket.users.email}`}
               className="text-blue-400 hover:text-blue-300 text-sm transition-colors"
@@ -211,7 +207,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
           <div className="w-7 h-7 rounded-full bg-purple-500/20 flex items-center justify-center">
             <User className="h-3.5 w-3.5 text-purple-300" />
           </div>
-          <span className="text-white/60 text-sm font-medium">
+          <span className="text-white/75 text-sm font-medium">
             {ticket.users.full_name || ticket.users.email}
           </span>
           <span className="text-white/20 text-xs">
@@ -235,7 +231,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
                     : <User className="h-3 w-3 text-purple-300" />
                   }
                 </div>
-                <span className="text-white/60 text-sm font-medium">
+                <span className="text-white/75 text-sm font-medium">
                   {reply.author_type === "admin" ? "Admin" : ticket.users.full_name || ticket.users.email}
                 </span>
                 <span className="text-white/20 text-xs">
@@ -250,7 +246,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
 
       {/* Reply form */}
       <Card variant="glass" className="p-5">
-        <label className="text-white/60 text-sm font-medium block mb-2">Reply as Admin</label>
+        <label className="text-white/75 text-sm font-medium block mb-2">Reply as Admin</label>
         <textarea
           value={replyMessage}
           onChange={(e) => setReplyMessage(e.target.value)}

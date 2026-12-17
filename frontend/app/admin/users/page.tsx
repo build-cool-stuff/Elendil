@@ -81,14 +81,14 @@ export default function AdminUsersPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Users</h1>
-          <p className="text-white/50 text-sm mt-1">{pagination.total} total accounts</p>
+          <p className="text-white/75 text-sm mt-1">{pagination.total} total accounts</p>
         </div>
       </div>
 
       {/* Search */}
       <Card variant="glass" className="p-4">
         <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/75" />
           <input
             type="text"
             value={search}
@@ -105,12 +105,12 @@ export default function AdminUsersPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-white/10">
-                <th className="text-left text-white/50 text-xs font-medium uppercase tracking-wider px-5 py-3">User</th>
-                <th className="text-left text-white/50 text-xs font-medium uppercase tracking-wider px-5 py-3">Billing</th>
-                <th className="text-left text-white/50 text-xs font-medium uppercase tracking-wider px-5 py-3">Campaigns</th>
-                <th className="text-left text-white/50 text-xs font-medium uppercase tracking-wider px-5 py-3">Scans</th>
-                <th className="text-left text-white/50 text-xs font-medium uppercase tracking-wider px-5 py-3">Last Scan</th>
-                <th className="text-left text-white/50 text-xs font-medium uppercase tracking-wider px-5 py-3">Joined</th>
+                <th className="text-left text-white/75 text-xs font-medium uppercase tracking-wider px-5 py-3">User</th>
+                <th className="text-left text-white/75 text-xs font-medium uppercase tracking-wider px-5 py-3">Billing</th>
+                <th className="text-left text-white/75 text-xs font-medium uppercase tracking-wider px-5 py-3">Campaigns</th>
+                <th className="text-left text-white/75 text-xs font-medium uppercase tracking-wider px-5 py-3">Scans</th>
+                <th className="text-left text-white/75 text-xs font-medium uppercase tracking-wider px-5 py-3">Last Scan</th>
+                <th className="text-left text-white/75 text-xs font-medium uppercase tracking-wider px-5 py-3">Joined</th>
               </tr>
             </thead>
             <tbody>
@@ -124,7 +124,7 @@ export default function AdminUsersPage() {
                 ))
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-12 text-white/40">
+                  <td colSpan={6} className="text-center py-12 text-white/75">
                     <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
                     No users found
                   </td>
@@ -134,14 +134,14 @@ export default function AdminUsersPage() {
                   <tr key={user.id} className="border-b border-white/5 hover:bg-white/[0.03] transition-colors">
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/60 text-xs font-medium shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/75 text-xs font-medium shrink-0">
                           {user.full_name?.charAt(0)?.toUpperCase() || user.email.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
                           <p className="text-white text-sm font-medium truncate">
                             {user.full_name || "No name"}
                           </p>
-                          <p className="text-white/40 text-xs truncate">{user.email}</p>
+                          <p className="text-white/75 text-xs truncate">{user.email}</p>
                         </div>
                       </div>
                     </td>
@@ -155,29 +155,29 @@ export default function AdminUsersPage() {
                           <CreditCard className="h-3 w-3" /> Active
                         </span>
                       ) : (
-                        <span className="px-2 py-1 rounded-md text-xs font-medium bg-white/10 text-white/50">
+                        <span className="px-2 py-1 rounded-md text-xs font-medium bg-white/10 text-white/75">
                           No sub
                         </span>
                       )}
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-1.5 text-white/70 text-sm">
-                        <QrCode className="h-3.5 w-3.5 text-white/30" />
+                        <QrCode className="h-3.5 w-3.5 text-white/75" />
                         {user.stats.campaign_count}
                       </div>
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-1.5 text-white/70 text-sm">
-                        <ScanLine className="h-3.5 w-3.5 text-white/30" />
+                        <ScanLine className="h-3.5 w-3.5 text-white/75" />
                         {user.stats.scan_count.toLocaleString()}
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-white/40 text-sm">
+                    <td className="px-5 py-4 text-white/75 text-sm">
                       {user.stats.last_scan
                         ? new Date(user.stats.last_scan).toLocaleDateString()
                         : "Never"}
                     </td>
-                    <td className="px-5 py-4 text-white/40 text-sm">
+                    <td className="px-5 py-4 text-white/75 text-sm">
                       {new Date(user.created_at).toLocaleDateString()}
                     </td>
                   </tr>
@@ -190,7 +190,7 @@ export default function AdminUsersPage() {
         {/* Pagination */}
         {pagination.pages > 1 && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-white/10">
-            <p className="text-white/40 text-sm">
+            <p className="text-white/75 text-sm">
               Page {pagination.page} of {pagination.pages}
             </p>
             <div className="flex gap-2">

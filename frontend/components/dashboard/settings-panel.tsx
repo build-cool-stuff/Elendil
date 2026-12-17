@@ -63,7 +63,7 @@ export function SettingsPanel() {
 
       // Clear success message after 3 seconds
       setTimeout(() => setPixelSaveStatus(null), 3000)
-    } catch (error) {
+    } catch {
       setPixelSaveStatus({ type: "error", message: "Failed to save settings" })
     } finally {
       setIsSavingPixel(false)
@@ -142,7 +142,7 @@ export function SettingsPanel() {
     <div className="space-y-6">
       <Card variant="glass" className="p-6">
         <h2 className="text-2xl font-bold text-white mb-2">Settings</h2>
-        <p className="text-white/60">Customize your dashboard appearance and preferences.</p>
+        <p className="text-white/75">Customize your dashboard appearance and preferences.</p>
       </Card>
 
       {/* Meta Pixel Integration - First Section */}
@@ -153,7 +153,7 @@ export function SettingsPanel() {
           </div>
           <div>
             <h3 className="text-xl font-semibold text-white">Meta Pixel</h3>
-            <p className="text-white/50 text-sm">Track QR code scans with your Meta Pixel</p>
+            <p className="text-white/75 text-sm">Track QR code scans with your Meta Pixel</p>
           </div>
         </div>
 
@@ -188,7 +188,7 @@ export function SettingsPanel() {
                 {pixelSaveStatus.message}
               </p>
             )}
-            <p className="text-white/40 text-sm mt-2">
+            <p className="text-white/75 text-sm mt-2">
               Find your Pixel ID in Meta Events Manager under Data Sources. When set, the pixel will fire automatically on every QR code scan.
             </p>
             <div className="flex items-center gap-4 mt-2">
@@ -265,7 +265,7 @@ export function SettingsPanel() {
                 {tokenSaveStatus.message}
               </p>
             )}
-            <p className="text-white/40 text-sm mt-2">
+            <p className="text-white/75 text-sm mt-2">
               Adding a CAPI token enables server-side events for more reliable attribution. Keep this token secret.
             </p>
             <div className="flex items-center gap-4 mt-2">
@@ -302,7 +302,7 @@ export function SettingsPanel() {
         <div>
           <div className="flex justify-between items-center mb-3">
             <label className="text-white/80 font-medium">Glass Opacity</label>
-            <span className="text-white/60 text-sm bg-white/10 px-3 py-1 rounded-lg">{glassOpacity}%</span>
+            <span className="text-white/75 text-sm bg-white/10 px-3 py-1 rounded-lg">{glassOpacity}%</span>
           </div>
           <input
             type="range"
@@ -325,20 +325,20 @@ export function SettingsPanel() {
               [&::-moz-range-thumb]:border-0
               [&::-moz-range-thumb]:cursor-pointer"
           />
-          <p className="text-white/40 text-sm mt-2">Controls how opaque the frosted glass panels appear.</p>
+          <p className="text-white/75 text-sm mt-2">Controls how opaque the frosted glass panels appear.</p>
         </div>
       </Card>
 
       <Card variant="glass" className="p-6">
         <h3 className="text-xl font-semibold text-white mb-4">Account</h3>
-        <p className="text-white/60 mb-4">Additional integrations and settings.</p>
+        <p className="text-white/75 mb-4">Additional integrations and settings.</p>
         <div className="space-y-3">
           <div className="bg-white/10 rounded-xl p-4 flex items-center justify-between">
             <div>
               <p className="text-white font-medium">Custom Domain</p>
-              <p className="text-white/50 text-sm">Use your own domain for QR tracking</p>
+              <p className="text-white/75 text-sm">Use your own domain for QR tracking</p>
             </div>
-            <span className="bg-white/20 text-white/60 px-3 py-1 rounded-full text-sm">Coming Soon</span>
+            <span className="bg-white/20 text-white/75 px-3 py-1 rounded-full text-sm">Coming Soon</span>
           </div>
         </div>
       </Card>

@@ -21,11 +21,9 @@ export function AboutSection({ scrollToSection }: { scrollToSection?: (index: nu
               }`}
             >
               <h2 className="mb-3 font-sans text-3xl font-light leading-[1.1] tracking-tight text-foreground md:mb-4 md:text-6xl lg:text-7xl">
-                Building the
+                Know which
                 <br />
-                future of
-                <br />
-                <span className="text-foreground/40">digital</span>
+                sign works
               </h2>
             </div>
 
@@ -36,11 +34,10 @@ export function AboutSection({ scrollToSection }: { scrollToSection?: (index: nu
               style={{ transitionDelay: "200ms" }}
             >
               <p className="max-w-md text-sm leading-relaxed text-foreground/90 md:text-lg">
-                We're a collective of designers, developers, and creative technologists obsessed with crafting
-                exceptional digital experiences.
+                Online ads tell you what worked. Signboards, flyers and letterbox drops do not.
               </p>
               <p className="max-w-md text-sm leading-relaxed text-foreground/90 md:text-lg">
-                Every project is an opportunity to explore new possibilities and push creative boundaries.
+                Give each one its own code. Spend more on what gets scanned, and stop paying for what does not.
               </p>
             </div>
           </div>
@@ -48,9 +45,9 @@ export function AboutSection({ scrollToSection }: { scrollToSection?: (index: nu
           {/* Right side - Stats with creative layout */}
           <div className="flex flex-col justify-center space-y-6 md:space-y-12">
             {[
-              { value: "150+", label: "Projects", sublabel: "Delivered worldwide", direction: "right" },
-              { value: "8", label: "Years", sublabel: "Of innovation", direction: "left" },
-              { value: "12", label: "Awards", sublabel: "Industry recognition", direction: "right" },
+              { value: "1", label: "Code per sign", sublabel: "So you can compare them", direction: "right" },
+              { value: "0", label: "Reprints", sublabel: "When a listing link changes", direction: "left" },
+              { value: "24/7", label: "Counting", sublabel: "Even when the office is shut", direction: "right" },
             ].map((stat, i) => {
               const getRevealClass = () => {
                 if (!isVisible) {
@@ -72,7 +69,7 @@ export function AboutSection({ scrollToSection }: { scrollToSection?: (index: nu
                   <div className="text-3xl font-light text-foreground md:text-6xl lg:text-7xl">{stat.value}</div>
                   <div>
                     <div className="font-sans text-base font-light text-foreground md:text-xl">{stat.label}</div>
-                    <div className="font-mono text-xs text-foreground/60">{stat.sublabel}</div>
+                    <div className="text-sm text-foreground/90">{stat.sublabel}</div>
                   </div>
                 </div>
               )
@@ -86,11 +83,11 @@ export function AboutSection({ scrollToSection }: { scrollToSection?: (index: nu
           }`}
           style={{ transitionDelay: "750ms" }}
         >
-          <MagneticButton size="lg" variant="primary" onClick={() => scrollToSection?.(4)}>
-            Start a Project
+          <MagneticButton size="lg" variant="primary" onClick={() => (window.location.href = "/signup")}>
+            Create a QR code
           </MagneticButton>
           <MagneticButton size="lg" variant="secondary" onClick={() => scrollToSection?.(1)}>
-            View Our Work
+            See how it works
           </MagneticButton>
         </div>
       </div>

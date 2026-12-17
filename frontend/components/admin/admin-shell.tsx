@@ -70,13 +70,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
             <button
               onClick={() => setMobileOpen(false)}
-              className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white/60 hover:text-white"
+              className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white/75 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
           <SidebarContent
-            pathname={pathname}
             isActive={isActive}
             onLogout={() => signOut({ redirectUrl: "/" })}
             onNavigate={() => setMobileOpen(false)}
@@ -90,8 +89,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="hidden md:block w-64 shrink-0 p-4">
           <Card variant="glass" className="h-full p-4 flex flex-col">
             <SidebarContent
-              pathname={pathname}
-              isActive={isActive}
+                isActive={isActive}
               onLogout={() => signOut({ redirectUrl: "/" })}
             />
           </Card>
@@ -121,12 +119,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 }
 
 function SidebarContent({
-  pathname,
   isActive,
   onLogout,
   onNavigate,
 }: {
-  pathname: string
   isActive: (href: string) => boolean
   onLogout: () => void
   onNavigate?: () => void
@@ -139,12 +135,12 @@ function SidebarContent({
           <Shield className="h-5 w-5 text-blue-400" />
         </div>
         <p className="text-white font-semibold">Admin Panel</p>
-        <p className="text-white/40 text-xs">Business Management</p>
+        <p className="text-white/75 text-xs">Business Management</p>
       </div>
 
       {/* Navigation */}
       <nav className="flex flex-col gap-1 flex-1">
-        <h4 className="text-white/40 text-xs font-medium uppercase tracking-wider mb-2 pl-3">Overview</h4>
+        <h4 className="text-white/75 text-xs font-medium uppercase tracking-wider mb-2 pl-3">Overview</h4>
         {navItems.map((item) => (
           <Link key={item.href} href={item.href} onClick={onNavigate}>
             <Button

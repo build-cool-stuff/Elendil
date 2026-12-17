@@ -10,10 +10,8 @@ import { createServerClient } from '@/lib/supabase/server'
  * Protected by CRON_SECRET.
  */
 export async function GET(request: NextRequest) {
-  const cronSecret = request.headers.get('authorization')?.replace('Bearer ', '')
-    || request.nextUrl.searchParams.get('secret')
-
-  if (!process.env.CRON_SECRET || cronSecret !== process.env.CRON_SECRET) {
+  const secret = process.env.CRON_SECRET
+  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

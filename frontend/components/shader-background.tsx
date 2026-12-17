@@ -8,8 +8,11 @@ export function ShaderBackground() {
   const [isReady, setIsReady] = useState(false)
 
   useEffect(() => {
+    // checkReady reads these before they are set, so they cannot be const
+    /* eslint-disable prefer-const */
     let intervalId: ReturnType<typeof setInterval> | undefined
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined
+    /* eslint-enable prefer-const */
 
     const checkReady = () => {
       if (containerRef.current) {

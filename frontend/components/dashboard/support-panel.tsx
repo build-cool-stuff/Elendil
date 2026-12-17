@@ -1,67 +1,206 @@
 "use client"
 
-import { Card } from "shared-components"
+import { useState, type FormEvent } from "react"
+import useSWR from "swr"
+import { toast } from "sonner"
+import { Card, Button, Input } from "shared-components"
 import { Mail } from "lucide-react"
+import { SUPPORT_EMAIL } from "@/lib/contact"
+
+interface Ticket {
+  id: string
+  subject: string
+  message: string
+  status: "open" | "in_progress" | "resolved" | "closed"
+  created_at: string
+  ticket_replies: {
+    id: string
+    author_type: "user" | "admin"
+    message: string
+    created_at: string
+  }[]
+}
+
+const STATUS_LABEL: Record<Ticket["status"], string> = {
+  open: "Open",
+  in_progress: "In progress",
+  resolved: "Resolved",
+  closed: "Closed",
+}
+
+const textareaClass =
+  "w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/70 focus:outline-none focus:ring-2 focus:ring-white/40"
+
+const fetcher = async (url: string): Promise<Ticket[]> => {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error("Failed to load tickets")
+  return (await res.json()).tickets
+}
+
+async function post(url: string, body: unknown): Promise<boolean> {
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+    if (res.ok) return true
+    const data = await res.json().catch(() => ({}))
+    toast.error(data.error || "Message not sent. Please try again.")
+  } catch {
+    toast.error("Message not sent. Check your connection and try again.")
+  }
+  return false
+}
 
 export function SupportPanel() {
+  const { data: tickets, error, mutate } = useSWR("/api/support/tickets", fetcher, {
+    refreshInterval: 30000,
+  })
+  const [subject, setSubject] = useState("")
+  const [message, setMessage] = useState("")
+  const [isSending, setIsSending] = useState(false)
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setIsSending(true)
+    if (await post("/api/support/tickets", { subject, message })) {
+      setSubject("")
+      setMessage("")
+      toast.success("Message sent. The reply will show up on this page.")
+      mutate()
+    }
+    setIsSending(false)
+  }
+
   return (
     <div className="space-y-6">
-      <Card variant="glass" className="p-6">
-        <div className="text-center py-8">
-          <Mail className="w-14 h-14 text-white/50 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-white mb-3">Talk Directly to the Founder</h2>
-          <p className="text-white/70 max-w-lg mx-auto mb-6 leading-relaxed">
-            You're not just a user - you're one of our first customers, and that means everything to us.
-            I personally read and respond to every single message. No support tickets, no chatbots, just a real conversation.
-          </p>
-          <a
-            href="mailto:toanandvarghese@outlook.com?subject=Elendil Support"
-            className="inline-flex items-center gap-2 bg-white/20 hover:bg-white/30 text-white px-6 py-3 rounded-xl transition-all duration-200 font-medium"
-          >
-            <Mail className="h-5 w-5" />
-            toanandvarghese@outlook.com
-          </a>
-        </div>
-      </Card>
-
-      <Card variant="glass" className="p-6">
-        <h3 className="text-xl font-semibold text-white mb-4">What to Expect</h3>
-        <div className="space-y-4">
-          <div className="flex items-start gap-4">
-            <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
-              <span className="text-green-400 text-lg">⚡</span>
-            </div>
-            <div>
-              <p className="text-white font-medium">24-Hour Response Time</p>
-              <p className="text-white/60 text-sm">I'll get back to you within 24 hours, usually much faster.</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-4">
-            <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
-              <span className="text-blue-400 text-lg">💬</span>
-            </div>
-            <div>
-              <p className="text-white font-medium">Real Conversations</p>
-              <p className="text-white/60 text-sm">No canned responses. I want to understand your needs and help you succeed.</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-4">
-            <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0">
-              <span className="text-purple-400 text-lg">🚀</span>
-            </div>
-            <div>
-              <p className="text-white font-medium">Your Feedback Shapes the Product</p>
-              <p className="text-white/60 text-sm">As an early user, your input directly influences what we build next.</p>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      <Card variant="glass" className="p-6">
-        <p className="text-white/50 text-sm text-center italic">
-          "The best thing about being small is you can provide a level of service no big company can." - Y Combinator
+      <Card variant="glass" className="p-4 md:p-6">
+        <h2 className="text-2xl font-bold text-white mb-2">Talk directly to the founder</h2>
+        <p className="text-white/80 max-w-xl mb-6">
+          Ask a question, report a problem or request a feature. Your message goes straight to the person
+          building Elendil.
         </p>
+        <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
+          <div>
+            <label htmlFor="ticket-subject" className="block text-sm font-medium text-white mb-2">
+              Subject
+            </label>
+            <Input
+              id="ticket-subject"
+              variant="glass"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              maxLength={255}
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="ticket-message" className="block text-sm font-medium text-white mb-2">
+              Message
+            </label>
+            <textarea
+              id="ticket-message"
+              rows={4}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              maxLength={5000}
+              required
+              className={textareaClass}
+            />
+          </div>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <Button type="submit" variant="glass-solid" disabled={isSending}>
+              {isSending ? "Sending..." : "Send message"}
+            </Button>
+            <a
+              href={`mailto:${SUPPORT_EMAIL}?subject=Elendil%20support`}
+              className="inline-flex items-center gap-2 text-sm text-white underline underline-offset-4"
+            >
+              <Mail className="h-4 w-4" />
+              Or send an email
+            </a>
+          </div>
+        </form>
       </Card>
+
+      {error && <p className="text-sm text-white">Could not load your past messages.</p>}
+      {!!tickets?.length && (
+        <Card variant="glass" className="p-4 md:p-6">
+          <h3 className="text-lg font-semibold text-white mb-2">Your messages</h3>
+          <div className="divide-y divide-white/15">
+            {tickets.map((ticket) => (
+              <TicketThread key={ticket.id} ticket={ticket} onReply={() => mutate()} />
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
+  )
+}
+
+function TicketThread({ ticket, onReply }: { ticket: Ticket; onReply: () => void }) {
+  const [reply, setReply] = useState("")
+  const [isSending, setIsSending] = useState(false)
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setIsSending(true)
+    if (await post(`/api/support/tickets/${ticket.id}`, { message: reply })) {
+      setReply("")
+      onReply()
+    }
+    setIsSending(false)
+  }
+
+  const messages = [
+    {
+      id: ticket.id,
+      author_type: "user" as const,
+      message: ticket.message,
+      created_at: ticket.created_at,
+    },
+    ...ticket.ticket_replies,
+  ]
+
+  return (
+    <details className="py-3">
+      <summary className="flex cursor-pointer items-center justify-between gap-3 text-white">
+        <span className="truncate font-medium">{ticket.subject}</span>
+        <span className="shrink-0 text-sm text-white/80">{STATUS_LABEL[ticket.status]}</span>
+      </summary>
+      <div className="mt-4 space-y-3">
+        {messages.map((m) => (
+          <div
+            key={m.id}
+            className={`rounded-xl p-3 text-sm ${m.author_type === "admin" ? "bg-white/20" : "bg-white/10"}`}
+          >
+            <p className="text-white/80 text-xs mb-1">
+              {m.author_type === "admin" ? "Elendil" : "You"},{" "}
+              {new Date(m.created_at).toLocaleString("en-AU", {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </p>
+            <p className="whitespace-pre-wrap break-words text-white">{m.message}</p>
+          </div>
+        ))}
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <textarea
+            aria-label={`Reply to ${ticket.subject}`}
+            rows={2}
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            placeholder="Write a reply"
+            maxLength={5000}
+            required
+            className={textareaClass}
+          />
+          <Button type="submit" size="sm" variant="glass" disabled={isSending}>
+            {isSending ? "Sending..." : "Reply"}
+          </Button>
+        </form>
+      </div>
+    </details>
   )
 }

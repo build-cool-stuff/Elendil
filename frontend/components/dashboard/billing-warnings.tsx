@@ -27,7 +27,43 @@ export function BillingWarnings() {
     setDismissed(dismissedKeys)
   }, [data?.subscription?.current_period_end])
 
-  if (!data || !data.subscription) return null
+  if (!data) return null
+
+  // Degraded warning — shown when premium is off, cannot be dismissed
+  if (data.degraded && data.degraded_since) {
+    return (
+      <Card variant="glass" className="p-3 md:p-4 border border-red-500/30 mb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-red-500/20 flex items-center justify-center shrink-0">
+            <AlertTriangle className="h-4 w-4 text-red-400" />
+          </div>
+          <p className="text-red-300 text-sm flex-1">
+            Premium tracking is disabled.
+            {data.missed_leads_count > 0 && (
+              <span className="font-semibold"> {data.missed_leads_count} lead{data.missed_leads_count !== 1 ? "s" : ""} missed.</span>
+            )}
+          </p>
+          <Button
+            variant="glass"
+            className="h-8 px-3 bg-red-500/20 hover:bg-red-500/30 text-xs shrink-0"
+            onClick={async () => {
+              // A canceled subscription cannot be revived in the portal, only bought again
+              const endpoint = data.subscription ? "portal" : "setup"
+              const res = await fetch(`/api/billing/${endpoint}`, { method: "POST" })
+              if (res.ok) {
+                const { url } = await res.json()
+                window.location.href = url
+              }
+            }}
+          >
+            Reactivate
+          </Button>
+        </div>
+      </Card>
+    )
+  }
+
+  if (!data.subscription) return null
 
   const periodEnd = new Date(data.subscription.current_period_end)
   const now = new Date()
@@ -73,38 +109,6 @@ export function BillingWarnings() {
     )
   }
 
-  // Degraded warning — shown when premium is off, cannot be dismissed
-  if (data.degraded && data.degraded_since) {
-    return (
-      <Card variant="glass" className="p-3 md:p-4 border border-red-500/30 mb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-red-500/20 flex items-center justify-center shrink-0">
-            <AlertTriangle className="h-4 w-4 text-red-400" />
-          </div>
-          <p className="text-red-300 text-sm flex-1">
-            Premium tracking is disabled.
-            {data.missed_leads_count > 0 && (
-              <span className="font-semibold"> {data.missed_leads_count} lead{data.missed_leads_count !== 1 ? "s" : ""} missed.</span>
-            )}
-          </p>
-          <Button
-            variant="glass"
-            className="h-8 px-3 bg-red-500/20 hover:bg-red-500/30 text-xs shrink-0"
-            onClick={async () => {
-              const res = await fetch("/api/billing/portal", { method: "POST" })
-              if (res.ok) {
-                const { url } = await res.json()
-                window.location.href = url
-              }
-            }}
-          >
-            Reactivate
-          </Button>
-        </div>
-      </Card>
-    )
-  }
-
   // Pre-payment warnings (5, 3, 1 day) — only for active subscriptions
   if (!data.billing_active || data.subscription.status !== "active") return null
 
@@ -137,7 +141,7 @@ export function BillingWarnings() {
           onClick={() => dismiss(activeThreshold)}
           className="w-6 h-6 flex items-center justify-center rounded-md hover:bg-white/10 shrink-0"
         >
-          <X className="h-3.5 w-3.5 text-white/40" />
+          <X className="h-3.5 w-3.5 text-white/75" />
         </button>
       </div>
     </Card>

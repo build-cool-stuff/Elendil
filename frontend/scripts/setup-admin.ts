@@ -37,7 +37,11 @@ if (!CLERK_SECRET_KEY) {
 
 // ─── Admin credentials (from env vars, with defaults for dev) ───
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@elendil.com.au"
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Elendil-Admin-2026!"
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD
+if (!ADMIN_PASSWORD) {
+  console.error("Set ADMIN_PASSWORD before running this script.")
+  process.exit(1)
+}
 
 async function main() {
   console.log("\n╔═══════════════════════════════╗")
@@ -89,7 +93,6 @@ async function main() {
   console.log("│  Admin Login Credentials        │")
   console.log("├─────────────────────────────────┤")
   console.log(`│  Email:    ${ADMIN_EMAIL}  │`)
-  console.log(`│  Password: ${ADMIN_PASSWORD}   │`)
   console.log("└─────────────────────────────────┘")
   console.log(`\nClerk User ID: ${userId}`)
   console.log("\nLogin at your app's /login page.")

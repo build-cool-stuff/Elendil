@@ -1,50 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { emitScanMeterEvent } from '@/lib/stripe/billing'
+import { z } from 'zod'
+import { createServerClient } from '@/lib/supabase/server'
+import { sendUsageEvent, USAGE_EVENT_COLUMNS, type UsageEvent } from '@/lib/stripe/billing'
+
+const bodySchema = z.object({ event_id: z.string().regex(/^[0-9a-f]{32}$/) })
 
 /**
  * POST /api/billing/emit-usage
- * Internal endpoint called fire-and-forget from Edge handlers.
- * Handles Node-only Stripe SDK meterEvents.create() call.
- *
- * Protected by INTERNAL_API_KEY header.
+ * Internal. Sends one queued usage event to Stripe. The Edge scan handler
+ * writes the row first, so a failure here is picked up by the retry job.
+ * Protected by the INTERNAL_API_KEY header.
  */
 export async function POST(request: NextRequest) {
-  // Validate internal API key
-  const apiKey = request.headers.get('x-internal-api-key')
   const expectedKey = process.env.INTERNAL_API_KEY
-
-  if (!expectedKey || apiKey !== expectedKey) {
+  if (!expectedKey || request.headers.get('x-internal-api-key') !== expectedKey) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  let body: {
-    user_id: string
-    stripe_customer_id: string
-    event_id: string
-    scan_id?: string
-  }
-
-  try {
-    body = await request.json()
-  } catch {
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
   }
 
-  if (!body.user_id || !body.stripe_customer_id || !body.event_id) {
-    return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+  const { data: event, error } = await createServerClient()
+    .from('scan_usage_events')
+    .select(USAGE_EVENT_COLUMNS)
+    .eq('idempotency_key', `scan_${parsed.data.event_id}`)
+    .in('status', ['pending', 'failed'])
+    .maybeSingle()
+
+  if (error) {
+    return NextResponse.json({ error: 'Lookup failed' }, { status: 500 })
+  }
+  if (!event) {
+    return NextResponse.json({ success: true, skipped: true })
   }
 
-  try {
-    await emitScanMeterEvent({
-      userId: body.user_id,
-      stripeCustomerId: body.stripe_customer_id,
-      eventId: body.event_id,
-      scanId: body.scan_id,
-    })
-
-    return NextResponse.json({ success: true })
-  } catch (err) {
-    console.error('[emit-usage] Failed:', err)
-    return NextResponse.json({ error: 'Failed to emit usage' }, { status: 500 })
-  }
+  const status = await sendUsageEvent(event as UsageEvent)
+  return NextResponse.json({ success: status === 'sent', status })
 }

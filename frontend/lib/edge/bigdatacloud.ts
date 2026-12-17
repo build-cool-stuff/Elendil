@@ -38,36 +38,22 @@ export interface BigDataCloudGeoResponse {
     }
   }
 
-  // Confidence & Precision
-  confidenceArea: {
-    latitude: number
-    longitude: number
-    radius: number // in kilometers - lower = more precise
-  }
+  // Polygon points around the likely location. May hold several closed rings.
+  confidenceArea?: Array<{ latitude: number; longitude: number }>
 
   // Network Information
-  network: {
-    organisation: string // ISP name
-    isoCCode: string
-    carrier?: {
-      name: string
-      mcc: string
-      mnc: string
-    }
-    networkType: 'business' | 'isp' | 'hosting' | 'education' | 'government' | 'military'
-    connectionType: 'dialup' | 'isdn' | 'cable' | 'dsl' | 'fttx' | 'wireless' | 'satellite' | 'mobile'
+  network?: {
+    organisation?: string // ISP name
   }
 
   // Security Flags
   hazardReport?: {
-    isKnownAsTorServer: boolean
-    isKnownAsVpn: boolean
-    isKnownAsProxy: boolean
-    isSpamhausDrop: boolean
-    isSpamhausEdrop: boolean
-    isSpamhausAsnDrop: boolean
-    isBlocked: boolean
-    isKnownAsMailServer: boolean
+    isKnownAsTorServer?: boolean
+    isKnownAsVpn?: boolean
+    isKnownAsProxy?: boolean
+    isHostingAsn?: boolean
+    isCellular?: boolean
+    iCloudPrivateRelay?: boolean
   }
 }
 
@@ -158,6 +144,7 @@ export async function fetchPrecisionGeo(
       headers: {
         Accept: 'application/json',
       },
+      signal: AbortSignal.timeout(5000),
     })
 
     if (!response.ok) {
@@ -174,13 +161,37 @@ export async function fetchPrecisionGeo(
 }
 
 /**
+ * Radius in km that covers the confidence area: distance from the reported
+ * location to the farthest polygon point.
+ */
+export function confidenceRadiusKm(
+  center: { latitude?: number; longitude?: number } | undefined,
+  area: Array<{ latitude: number; longitude: number }> | undefined
+): number | null {
+  if (center?.latitude == null || center.longitude == null || !area?.length) return null
+  const rad = Math.PI / 180
+  const { latitude: lat1, longitude: lon1 } = center
+  let farthest = 0
+  for (const point of area) {
+    const dLat = (point.latitude - lat1) * rad
+    const dLon = (point.longitude - lon1) * rad
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * rad) * Math.cos(point.latitude * rad) * Math.sin(dLon / 2) ** 2
+    farthest = Math.max(farthest, 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h))))
+  }
+  return Math.round(farthest * 1000) / 1000
+}
+
+/**
  * Extract simplified geo data from BigDataCloud response
  */
 function extractGeoData(response: BigDataCloudGeoResponse): PrecisionGeoData {
   const location = response.location
   const network = response.network
-  const confidence = response.confidenceArea
   const hazard = response.hazardReport
+  // iCloud Private Relay is a normal iPhone user, not someone hiding
+  const isRelay = hazard?.iCloudPrivateRelay || false
 
   return {
     // Location
@@ -188,7 +199,8 @@ function extractGeoData(response: BigDataCloudGeoResponse): PrecisionGeoData {
     city: location?.city || null,
     postcode: location?.postcode || null,
     state: location?.isoPrincipalSubdivision || null,
-    state_code: location?.isoPrincipalSubdivisionCode || null,
+    // "AU-NSW" -> "NSW"
+    state_code: location?.isoPrincipalSubdivisionCode?.split('-').pop() || null,
     country: response.country?.name || null,
     country_code: response.country?.isoAlpha2 || null,
 
@@ -197,17 +209,17 @@ function extractGeoData(response: BigDataCloudGeoResponse): PrecisionGeoData {
     longitude: location?.longitude || null,
 
     // Precision
-    confidence_radius_km: confidence?.radius || null,
+    confidence_radius_km: confidenceRadiusKm(location, response.confidenceArea),
     geo_source: 'bigdatacloud',
 
     // Network
     isp_name: network?.organisation || null,
-    network_type: network?.networkType || null,
-    connection_type: network?.connectionType || null,
+    network_type: hazard ? (hazard.isHostingAsn ? 'hosting' : 'isp') : null,
+    connection_type: hazard?.isCellular ? 'mobile' : null,
 
     // Security
-    is_vpn: hazard?.isKnownAsVpn || false,
-    is_proxy: hazard?.isKnownAsProxy || false,
+    is_vpn: (hazard?.isKnownAsVpn && !isRelay) || false,
+    is_proxy: (hazard?.isKnownAsProxy && !isRelay) || false,
     is_tor: hazard?.isKnownAsTorServer || false,
   }
 }

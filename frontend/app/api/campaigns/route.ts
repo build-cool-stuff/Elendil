@@ -3,7 +3,8 @@ import { NextResponse } from "next/server"
 import { createServerClient } from "@/lib/supabase/server"
 import { ensureUserExists } from "@/lib/supabase/ensure-user"
 import { QRCodeService } from "@/lib/services/qr-code.service"
-import type { CookieDuration, TrackingUrlSource } from "@/lib/supabase/types"
+import { createCampaignSchema } from "@/lib/validation/campaign"
+import { getTrackingBaseUrl } from "@/lib/tracking-url"
 
 const qrCodeService = new QRCodeService()
 
@@ -30,8 +31,8 @@ export async function GET(request: Request) {
   // Parse query params for filtering
   const { searchParams } = new URL(request.url)
   const status = searchParams.get("status")
-  const limit = parseInt(searchParams.get("limit") || "50")
-  const offset = parseInt(searchParams.get("offset") || "0")
+  const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "200") || 200, 1), 500)
+  const offset = Math.max(parseInt(searchParams.get("offset") || "0") || 0, 0)
 
   // Build query
   let query = supabase
@@ -45,14 +46,28 @@ export async function GET(request: Request) {
     query = query.eq("status", status)
   }
 
-  const { data: campaigns, error, count } = await query
+  const [{ data: campaigns, error, count }, { data: analytics }] = await Promise.all([
+    query,
+    supabase.rpc("get_scan_analytics", { p_user_id: supabaseUserId, p_days: 0 }),
+  ])
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error("[Campaigns] List failed:", error.message)
+    return NextResponse.json({ error: "Failed to load campaigns" }, { status: 500 })
   }
 
+  const stats = new Map<string, { scans: number; visitors: number }>(
+    (analytics?.by_campaign ?? []).map((row: { id: string; scans: number; visitors: number }) => [row.id, row])
+  )
+
   return NextResponse.json({
-    campaigns,
+    campaigns: campaigns.map((campaign) => ({
+      ...campaign,
+      stats: {
+        total_scans: stats.get(campaign.id)?.scans ?? 0,
+        unique_visitors: stats.get(campaign.id)?.visitors ?? 0,
+      },
+    })),
     pagination: {
       total: count,
       limit,
@@ -60,41 +75,6 @@ export async function GET(request: Request) {
       hasMore: (count || 0) > offset + limit,
     },
   })
-}
-
-/**
- * Determine the tracking base URL from request or provided value
- */
-function determineTrackingBaseUrl(
-  request: Request,
-  providedUrl?: string
-): { baseUrl: string; source: TrackingUrlSource } | { error: string } {
-  // If user provided a custom URL, validate and use it
-  if (providedUrl) {
-    try {
-      const url = new URL(providedUrl)
-      return { baseUrl: url.origin, source: "custom" }
-    } catch {
-      return { error: "Invalid tracking base URL format" }
-    }
-  }
-
-  // Extract from request headers
-  const origin = request.headers.get("origin")
-  const host = request.headers.get("host")
-  const forwardedProto = request.headers.get("x-forwarded-proto")
-
-  if (origin) {
-    return { baseUrl: origin, source: "auto" }
-  }
-
-  if (host) {
-    // Determine protocol: use forwarded proto if available, otherwise infer from host
-    const protocol = forwardedProto || (host.includes("localhost") ? "http" : "https")
-    return { baseUrl: `${protocol}://${host}`, source: "auto" }
-  }
-
-  return { error: "Could not determine tracking URL origin. Please provide tracking_base_url." }
 }
 
 /**
@@ -117,73 +97,23 @@ export async function POST(request: Request) {
 
   const supabase = createServerClient()
 
-  // Parse request body
-  const body = await request.json()
-  const {
-    name,
-    description,
-    destination_url,
-    cookie_duration_days = 30,
-    custom_tracking_code,
-    bridge_duration_ms = 800,
-    tracking_base_url: providedTrackingBaseUrl,
-  } = body
-
-  // Validate required fields
-  if (!name || !destination_url) {
-    return NextResponse.json(
-      { error: "Name and destination URL are required" },
-      { status: 400 }
-    )
+  const parsed = createCampaignSchema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
-
-  // Validate destination URL
-  try {
-    new URL(destination_url)
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid destination URL" },
-      { status: 400 }
-    )
-  }
-
-  // Validate cookie duration
-  if (![30, 60, 90].includes(cookie_duration_days)) {
-    return NextResponse.json(
-      { error: "Cookie duration must be 30, 60, or 90 days" },
-      { status: 400 }
-    )
-  }
-
-  if (typeof bridge_duration_ms !== "number" || bridge_duration_ms < 100 || bridge_duration_ms > 5000) {
-    return NextResponse.json(
-      { error: "Bridge duration must be between 100 and 5000 milliseconds" },
-      { status: 400 }
-    )
-  }
-
-  // Determine tracking base URL
-  const trackingUrlResult = determineTrackingBaseUrl(request, providedTrackingBaseUrl)
-
-  if ("error" in trackingUrlResult) {
-    return NextResponse.json(
-      { error: trackingUrlResult.error },
-      { status: 400 }
-    )
-  }
-
-  const { baseUrl: trackingBaseUrl, source: trackingUrlSource } = trackingUrlResult
+  const { custom_tracking_code, ...fields } = parsed.data
+  const trackingBaseUrl = getTrackingBaseUrl()
 
   try {
     // Generate tracking code
-    const trackingCode = qrCodeService.generateTrackingCode(custom_tracking_code)
+    const trackingCode = qrCodeService.generateTrackingCode(custom_tracking_code || undefined)
 
     // Check if tracking code already exists
     const { data: existing } = await supabase
       .from("campaigns")
       .select("id")
       .eq("tracking_code", trackingCode)
-      .single()
+      .maybeSingle()
 
     if (existing) {
       return NextResponse.json(
@@ -200,15 +130,11 @@ export async function POST(request: Request) {
       .from("campaigns")
       .insert({
         user_id: supabaseUserId,
-        name,
-        description,
-        destination_url,
+        ...fields,
         tracking_code: trackingCode,
-        cookie_duration_days: cookie_duration_days as CookieDuration,
         bridge_enabled: true,
-        bridge_duration_ms,
         tracking_base_url: trackingBaseUrl,
-        tracking_url_source: trackingUrlSource,
+        tracking_url_source: "auto",
         qr_code_svg: qrResult.qrCodeSvg,
         qr_code_data_url: qrResult.qrCodeDataUrl,
         status: "active",
@@ -217,7 +143,8 @@ export async function POST(request: Request) {
       .single()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error("[Campaigns] Create failed:", error.message)
+      return NextResponse.json({ error: "Failed to create campaign" }, { status: 500 })
     }
 
     return NextResponse.json(

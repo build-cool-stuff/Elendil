@@ -9,11 +9,11 @@
   },
   "crons": [
     {
-      "path": "/api/cron/retry-usage?secret=${CRON_SECRET}",
+      "path": "/api/cron/retry-usage",
       "schedule": "0 0 * * *"
     },
     {
-      "path": "/api/cron/enforce-grace?secret=${CRON_SECRET}",
+      "path": "/api/cron/enforce-grace",
       "schedule": "0 0 * * *"
     }
   ]

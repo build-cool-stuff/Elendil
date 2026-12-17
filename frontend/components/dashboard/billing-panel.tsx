@@ -15,11 +15,30 @@ import {
   ShieldOff,
 } from "lucide-react"
 import { useBillingStatus } from "@/hooks/use-billing-status"
+import { calculateSpend, type Pricing } from "@/lib/billing/pricing"
 
-const PRICE_PER_SCAN_AUD = 20
+const audFormat = (amount: number) =>
+  new Intl.NumberFormat("en-AU", {
+    style: "currency",
+    currency: "AUD",
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  }).format(amount)
+
+/** "$20 per scan" or "$X a month with N scans, then $Y per extra scan" */
+function describePricing(pricing: Pricing) {
+  return pricing.model === "per_scan"
+    ? `${audFormat(pricing.per_scan_aud)} per scan`
+    : `${audFormat(pricing.monthly_aud)} a month with ${pricing.included_scans.toLocaleString()} scans, then ${audFormat(pricing.overage_aud)} per extra scan`
+}
+
+function usageNote(pricing: Pricing, scans: number) {
+  return pricing.model === "per_scan"
+    ? `${audFormat(pricing.per_scan_aud)}/scan`
+    : `${Math.min(scans, pricing.included_scans).toLocaleString()} of ${pricing.included_scans.toLocaleString()} included`
+}
 
 export function BillingPanel() {
-  const { billing, isLoading, error: swrError, mutate } = useBillingStatus(5000)
+  const { billing, isLoading, error: swrError, mutate } = useBillingStatus(15000)
   const [error, setError] = useState<string | null>(null)
   const [isPortalLoading, setIsPortalLoading] = useState(false)
 
@@ -135,14 +154,23 @@ export function BillingPanel() {
   }
 
   // No billing set up yet (no Stripe customer created)
-  if (!billing?.has_stripe_customer) {
-    return <NoBillingState />
+  if (!billing) {
+    return (
+      <Card variant="glass" className="p-8 text-center">
+        <p className="text-white mb-4">Could not load your billing details.</p>
+        <Button variant="glass" onClick={() => mutate()}>Try again</Button>
+      </Card>
+    )
+  }
+
+  if (!billing.has_stripe_customer) {
+    return <NoBillingState pricing={billing.pricing} />
   }
 
   // Limbo state: customer exists but no active subscription
   // (user started checkout but didn't complete, or subscription was canceled)
   if (!billing.billing_active && !billing.subscription) {
-    return <IncompleteSetupState />
+    return <IncompleteSetupState pricing={billing.pricing} />
   }
 
   // Use per-user cap from API (not hardcoded)
@@ -166,7 +194,7 @@ export function BillingPanel() {
       active: "bg-emerald-500/20 text-emerald-300",
       trialing: "bg-blue-500/20 text-blue-300",
       past_due: "bg-red-500/20 text-red-300",
-      canceled: "bg-white/20 text-white/60",
+      canceled: "bg-white/20 text-white/75",
       unpaid: "bg-red-500/20 text-red-300",
     }
     return (
@@ -188,14 +216,7 @@ export function BillingPanel() {
     })
   }
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-AU", {
-      style: "currency",
-      currency: "AUD",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount)
-  }
+  const formatCurrency = audFormat
 
   // Calculate projected spend
   const daysInPeriod = billing.subscription
@@ -216,7 +237,7 @@ export function BillingPanel() {
     : 1
   const dailyRate = billing.usage.scan_count / daysElapsed
   const projectedScans = Math.round(dailyRate * daysInPeriod)
-  const projectedSpend = projectedScans * PRICE_PER_SCAN_AUD
+  const projectedSpend = calculateSpend(billing.pricing, projectedScans)
   const daysRemaining = Math.max(0, daysInPeriod - daysElapsed)
 
   // Cap the projected spend display only when cap is enabled
@@ -231,7 +252,7 @@ export function BillingPanel() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xl md:text-2xl font-bold text-white mb-1">Billing & Usage</h2>
-            <p className="text-white/60 text-sm md:text-base">Track your QR scan usage and manage your subscription.</p>
+            <p className="text-white/75 text-sm md:text-base">Track your QR scan usage and manage your subscription.</p>
           </div>
           {getStatusBadge()}
         </div>
@@ -351,19 +372,19 @@ export function BillingPanel() {
       <Card variant="glass" className="p-4 md:hidden">
         <div className="grid grid-cols-3 divide-x divide-white/10">
           <div className="px-2 first:pl-0 last:pr-0">
-            <p className="text-white/50 text-xs mb-1">Scans</p>
+            <p className="text-white/75 text-xs mb-1">Scans</p>
             <p className="text-xl font-bold text-white">{billing.usage.scan_count.toLocaleString()}</p>
-            <p className="text-white/40 text-xs mt-0.5">{daysRemaining}d left</p>
+            <p className="text-white/75 text-xs mt-0.5">{daysRemaining}d left</p>
           </div>
           <div className="px-2">
-            <p className="text-white/50 text-xs mb-1">Spend</p>
+            <p className="text-white/75 text-xs mb-1">Spend</p>
             <p className="text-xl font-bold text-white">{formatCurrency(billing.usage.accrued_spend_aud)}</p>
-            <p className="text-white/40 text-xs mt-0.5">{formatCurrency(PRICE_PER_SCAN_AUD)}/scan</p>
+            <p className="text-white/75 text-xs mt-0.5">{usageNote(billing.pricing, billing.usage.scan_count)}</p>
           </div>
           <div className="px-2 last:pr-0">
-            <p className="text-white/50 text-xs mb-1">Projected</p>
+            <p className="text-white/75 text-xs mb-1">Projected</p>
             <p className="text-xl font-bold text-white">~{formatCurrency(projectedSpendDisplay)}</p>
-            <p className="text-white/40 text-xs mt-0.5">~{projectedScans.toLocaleString()} scans</p>
+            <p className="text-white/75 text-xs mt-0.5">~{projectedScans.toLocaleString()} scans</p>
           </div>
         </div>
       </Card>
@@ -374,10 +395,10 @@ export function BillingPanel() {
             <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
               <Zap className="h-5 w-5 text-blue-400" />
             </div>
-            <p className="text-white/60 text-sm">Scans This Period</p>
+            <p className="text-white/75 text-sm">Scans This Period</p>
           </div>
           <p className="text-3xl font-bold text-white">{billing.usage.scan_count.toLocaleString()}</p>
-          <p className="text-white/40 text-sm mt-1">
+          <p className="text-white/75 text-sm mt-1">
             {daysRemaining} day{daysRemaining !== 1 ? "s" : ""} remaining
           </p>
         </Card>
@@ -387,11 +408,11 @@ export function BillingPanel() {
             <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
               <CreditCard className="h-5 w-5 text-emerald-400" />
             </div>
-            <p className="text-white/60 text-sm">Current Spend</p>
+            <p className="text-white/75 text-sm">Current Spend</p>
           </div>
           <p className="text-3xl font-bold text-white">{formatCurrency(billing.usage.accrued_spend_aud)}</p>
-          <p className="text-white/40 text-sm mt-1">
-            {billing.usage.scan_count} x {formatCurrency(PRICE_PER_SCAN_AUD)}/scan
+          <p className="text-white/75 text-sm mt-1">
+            {usageNote(billing.pricing, billing.usage.scan_count)}
           </p>
         </Card>
 
@@ -400,12 +421,12 @@ export function BillingPanel() {
             <div className="w-10 h-10 rounded-xl bg-purple-500/20 flex items-center justify-center">
               <TrendingUp className="h-5 w-5 text-purple-400" />
             </div>
-            <p className="text-white/60 text-sm">Projected Invoice</p>
+            <p className="text-white/75 text-sm">Projected Invoice</p>
           </div>
           <p className="text-3xl font-bold text-white">
             ~{formatCurrency(projectedSpendDisplay)}
           </p>
-          <p className="text-white/40 text-sm mt-1">
+          <p className="text-white/75 text-sm mt-1">
             ~{projectedScans.toLocaleString()} scans at current rate
           </p>
         </Card>
@@ -416,7 +437,7 @@ export function BillingPanel() {
         <Card variant="glass" className="p-4 md:p-6">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-white font-semibold text-sm md:text-base">Spend Cap</h3>
-            <p className="text-white/60 text-xs md:text-sm">
+            <p className="text-white/75 text-xs md:text-sm">
               {formatCurrency(billing.usage.accrued_spend_aud)} / {formatCurrency(userCapAud)}
             </p>
           </div>
@@ -426,7 +447,7 @@ export function BillingPanel() {
               style={{ width: `${spendPercentage}%` }}
             />
           </div>
-          <p className="text-white/40 text-xs md:text-sm mt-2">
+          <p className="text-white/75 text-xs md:text-sm mt-2">
             Premium features pause at {formatCurrency(userCapAud)}. QR codes continue redirecting.
           </p>
         </Card>
@@ -444,12 +465,12 @@ export function BillingPanel() {
             {isCapEnabled ? (
               <Shield className="h-5 w-5 text-blue-400" />
             ) : (
-              <ShieldOff className="h-5 w-5 text-white/40" />
+              <ShieldOff className="h-5 w-5 text-white/75" />
             )}
           </div>
           <div>
             <h3 className="text-lg font-semibold text-white">Spend Cap Controls</h3>
-            <p className="text-white/50 text-xs md:text-sm">
+            <p className="text-white/75 text-xs md:text-sm">
               Control whether a monthly spend limit is enforced on your scans.
             </p>
           </div>
@@ -459,7 +480,7 @@ export function BillingPanel() {
         <div className="flex items-center justify-between bg-white/5 rounded-xl p-3 md:p-4 mb-3">
           <div>
             <p className="text-white font-medium text-sm md:text-base">Enforce Spend Cap</p>
-            <p className="text-white/50 text-xs md:text-sm">
+            <p className="text-white/75 text-xs md:text-sm">
               {isCapEnabled
                 ? "Premium features pause when spend reaches the cap"
                 : "No spend limit — unlimited premium scans"}
@@ -491,7 +512,7 @@ export function BillingPanel() {
             </label>
             <div className="flex gap-3">
               <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 text-sm">$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/75 text-sm">$</span>
                 <input
                   id="cap-amount"
                   type="number"
@@ -520,7 +541,7 @@ export function BillingPanel() {
                 )}
               </Button>
             </div>
-            <p className="text-white/40 text-xs mt-2">
+            <p className="text-white/75 text-xs mt-2">
               Minimum $100 AUD. Premium features pause at this amount. QR codes keep redirecting.
             </p>
           </div>
@@ -543,7 +564,7 @@ export function BillingPanel() {
             </div>
             <div>
               <h3 className="text-lg md:text-xl font-semibold text-white">Subscription</h3>
-              <p className="text-white/50 text-xs md:text-sm">Manage your plan and payment method</p>
+              <p className="text-white/75 text-xs md:text-sm">Manage your plan and payment method</p>
             </div>
           </div>
           <Button
@@ -570,16 +591,15 @@ export function BillingPanel() {
           <div className="bg-white/5 rounded-xl p-3 md:p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-white font-medium text-sm md:text-base">Plan</p>
-              <p className="text-white/50 text-xs md:text-sm">Pay-per-scan metered billing</p>
+              <p className="text-white/75 text-xs md:text-sm">{describePricing(billing.pricing)}</p>
             </div>
-            <p className="text-white font-medium text-sm md:text-base shrink-0">{formatCurrency(PRICE_PER_SCAN_AUD)}/scan</p>
           </div>
 
           {billing.subscription && (
             <div className="bg-white/5 rounded-xl p-3 md:p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-white font-medium text-sm md:text-base">Current Period</p>
-                <p className="text-white/50 text-xs md:text-sm">
+                <p className="text-white/75 text-xs md:text-sm">
                   {formatDate(billing.subscription.current_period_start)} — {formatDate(billing.subscription.current_period_end)}
                 </p>
               </div>
@@ -595,7 +615,7 @@ export function BillingPanel() {
             <div className="bg-white/5 rounded-xl p-3 md:p-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-white font-medium text-sm md:text-base">Next Invoice</p>
-                <p className="text-white/50 text-xs md:text-sm">
+                <p className="text-white/75 text-xs md:text-sm">
                   Based on usage so far
                 </p>
               </div>
@@ -608,7 +628,7 @@ export function BillingPanel() {
             </div>
           )}
 
-          <p className="text-white/40 text-xs md:text-sm pt-1">
+          <p className="text-white/75 text-xs md:text-sm pt-1">
             Update payment method, download invoices, or cancel via Stripe portal.
           </p>
         </div>
@@ -623,8 +643,8 @@ export function BillingPanel() {
               <Check className="h-3 w-3 md:h-4 md:w-4 text-emerald-400" />
             </div>
             <div>
-              <p className="text-white font-medium text-sm md:text-base">Pay only for what you use</p>
-              <p className="text-white/50 text-xs md:text-sm">{formatCurrency(PRICE_PER_SCAN_AUD)} per scan, billed monthly. No minimum.</p>
+              <p className="text-white font-medium text-sm md:text-base">{billing.pricing.model === "plan" ? "One flat monthly price" : "Pay only for what you use"}</p>
+              <p className="text-white/75 text-xs md:text-sm">{describePricing(billing.pricing)}. Repeat scans, bots and VPN scans are free.</p>
             </div>
           </div>
           <div className="flex items-start gap-3">
@@ -637,7 +657,7 @@ export function BillingPanel() {
                   ? `Spend cap at ${formatCurrency(userCapAud)}`
                   : "Spend cap (configurable)"}
               </p>
-              <p className="text-white/50 text-xs md:text-sm">
+              <p className="text-white/75 text-xs md:text-sm">
                 {capEnabled
                   ? "Premium features pause at the cap. QR codes keep working."
                   : "Currently disabled. You can enable a spend limit in the controls above."}
@@ -650,7 +670,7 @@ export function BillingPanel() {
             </div>
             <div>
               <p className="text-white font-medium text-sm md:text-base">Premium features included</p>
-              <p className="text-white/50 text-xs md:text-sm">Meta Pixel, CAPI, precision geo, and real-time tracking.</p>
+              <p className="text-white/75 text-xs md:text-sm">Meta Pixel, CAPI, precision geo, and real-time tracking.</p>
             </div>
           </div>
         </div>
@@ -667,7 +687,7 @@ export function BillingPanel() {
 }
 
 /** Shown when user created a Stripe customer but never completed checkout */
-function IncompleteSetupState() {
+function IncompleteSetupState({ pricing }: { pricing: Pricing }) {
   const [isSetupLoading, setIsSetupLoading] = useState(false)
   const [setupError, setSetupError] = useState<string | null>(null)
 
@@ -694,7 +714,7 @@ function IncompleteSetupState() {
     <div className="space-y-6">
       <Card variant="glass" className="p-6">
         <h2 className="text-2xl font-bold text-white mb-2">Billing & Usage</h2>
-        <p className="text-white/60">Complete your billing setup to activate premium features.</p>
+        <p className="text-white/75">Complete your billing setup to activate premium features.</p>
       </Card>
 
       <Card variant="glass" className="p-8">
@@ -703,9 +723,9 @@ function IncompleteSetupState() {
             <AlertTriangle className="h-8 w-8 text-yellow-400" />
           </div>
           <h3 className="text-xl font-semibold text-white mb-3">Setup Incomplete</h3>
-          <p className="text-white/60 mb-6 leading-relaxed">
+          <p className="text-white/75 mb-6 leading-relaxed">
             Your billing account was created, but the subscription wasn't activated.
-            Click below to complete the checkout process — you'll only be charged for actual QR scans.
+            Click below to complete checkout.
           </p>
 
           <Button
@@ -728,8 +748,8 @@ function IncompleteSetupState() {
             <p className="text-red-400 text-sm mt-3">{setupError}</p>
           )}
 
-          <p className="text-white/40 text-xs mt-4">
-            Metered billing — $20 AUD per scan, billed monthly. No upfront charge.
+          <p className="text-white/75 text-xs mt-4">
+            {describePricing(pricing)} (AUD).
           </p>
         </div>
       </Card>
@@ -738,7 +758,7 @@ function IncompleteSetupState() {
 }
 
 /** Shown when user has no billing set up yet */
-function NoBillingState() {
+function NoBillingState({ pricing }: { pricing: Pricing }) {
   const [isSetupLoading, setIsSetupLoading] = useState(false)
   const [setupError, setSetupError] = useState<string | null>(null)
 
@@ -765,7 +785,7 @@ function NoBillingState() {
     <div className="space-y-6">
       <Card variant="glass" className="p-6">
         <h2 className="text-2xl font-bold text-white mb-2">Billing & Usage</h2>
-        <p className="text-white/60">Set up billing to unlock premium tracking features.</p>
+        <p className="text-white/75">Set up billing to unlock premium tracking features.</p>
       </Card>
 
       <Card variant="glass" className="p-8">
@@ -774,27 +794,19 @@ function NoBillingState() {
             <CreditCard className="h-8 w-8 text-blue-400" />
           </div>
           <h3 className="text-xl font-semibold text-white mb-3">Get Started with Billing</h3>
-          <p className="text-white/60 mb-6 leading-relaxed">
-            Activate metered billing to enable Meta Pixel integration, Conversions API tracking,
+          <p className="text-white/75 mb-6 leading-relaxed">
+            Subscribe to turn on Meta Pixel integration, Conversions API tracking,
             and suburb-level precision geolocation for your QR code scans.
           </p>
 
           <div className="bg-white/5 rounded-xl p-4 mb-6 text-left space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-white/70 text-sm">Price per scan</span>
-              <span className="text-white font-medium">$20 AUD</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-white/70 text-sm">Billing cycle</span>
-              <span className="text-white font-medium">Monthly in arrears</span>
+            <div className="flex items-start justify-between gap-6">
+              <span className="text-white/70 text-sm">Price (AUD)</span>
+              <span className="text-white font-medium text-right">{describePricing(pricing)}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-white/70 text-sm">Spend cap</span>
-              <span className="text-white font-medium">$5,000 AUD / month (adjustable)</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-white/70 text-sm">Minimum</span>
-              <span className="text-white font-medium">No minimum</span>
+              <span className="text-white font-medium">$5,000 a month (adjustable)</span>
             </div>
           </div>
 
@@ -818,7 +830,7 @@ function NoBillingState() {
             <p className="text-red-400 text-sm mt-3">{setupError}</p>
           )}
 
-          <p className="text-white/40 text-xs mt-4">
+          <p className="text-white/75 text-xs mt-4">
             Powered by Stripe. Your payment details are never stored on our servers.
           </p>
         </div>
@@ -839,7 +851,7 @@ function NoBillingState() {
                 <Check className="h-4 w-4 text-emerald-400 shrink-0" />
                 <p className="text-white font-medium text-sm">{feature.title}</p>
               </div>
-              <p className="text-white/50 text-xs">{feature.desc}</p>
+              <p className="text-white/75 text-xs">{feature.desc}</p>
             </div>
           ))}
         </div>

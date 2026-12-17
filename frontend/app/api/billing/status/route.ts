@@ -1,11 +1,12 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { createServerClient } from '@/lib/supabase/server'
+import { ensureUserExists } from '@/lib/supabase/ensure-user'
 import { getStripe } from '@/lib/stripe/client'
+import { retryUsageEvents, toSubscriptionRow } from '@/lib/stripe/billing'
+import { calculateSpend, getOfferedPricing, getSubscriptionPricing } from '@/lib/billing/pricing'
 
 export const maxDuration = 30
-
-const PRICE_PER_SCAN_AUD = 20
 
 /**
  * GET /api/billing/status
@@ -17,6 +18,9 @@ export async function GET() {
   if (!clerkId) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+
+  // First visit can land here before the Clerk webhook has made the row
+  await ensureUserExists()
 
   const supabase = createServerClient()
 
@@ -54,7 +58,7 @@ export async function GET() {
 
   // Per-user spend cap settings (defaults match migration 011)
   const spendCapEnabled = user.spend_cap_enabled ?? true
-  const spendCapAud = user.spend_cap_amount_aud ?? 5000
+  const spendCapAud = Number(user.spend_cap_amount_aud ?? 5000)
 
   // Get active subscription from DB
   let { data: subscription } = await supabase
@@ -82,22 +86,7 @@ export async function GET() {
         const isActive = ['active', 'trialing'].includes(stripeSub.status)
 
         // Sync subscription to DB
-        const subRecord = {
-          user_id: user.id,
-          stripe_subscription_id: stripeSub.id,
-          stripe_price_id: stripeSub.items.data[0]?.price?.id || null,
-          status: stripeSub.status,
-          current_period_start: new Date(stripeSub.current_period_start * 1000).toISOString(),
-          current_period_end: new Date(stripeSub.current_period_end * 1000).toISOString(),
-          cancel_at_period_end: stripeSub.cancel_at_period_end,
-          canceled_at: stripeSub.canceled_at
-            ? new Date(stripeSub.canceled_at * 1000).toISOString()
-            : null,
-          ended_at: stripeSub.ended_at
-            ? new Date(stripeSub.ended_at * 1000).toISOString()
-            : null,
-          updated_at: new Date().toISOString(),
-        }
+        const subRecord = toSubscriptionRow(stripeSub, user.id)
 
         await supabase
           .from('billing_subscriptions')
@@ -144,21 +133,19 @@ export async function GET() {
 
   const campaignIds = (userCampaigns || []).map((c) => c.id)
 
-  // Count unique scans (first visit per device per campaign) for billing.
-  // Repeat scans from the same device within the cookie window are not billed.
-  // When the cookie expires (30/60/90 days), the next scan counts as new.
-  let currentScanCount = 0
-  if (campaignIds.length > 0) {
-    const { count: scanCount } = await supabase
-      .from('scans')
-      .select('*', { count: 'exact', head: true })
-      .in('campaign_id', campaignIds)
-      .gte('scanned_at', periodStart)
-      .eq('is_first_scan', true)
+  // Usage events are exactly what Stripe bills. Scans while degraded, repeat
+  // scans and VPN scans never create one.
+  const { count: usageCount } = await supabase
+    .from('scan_usage_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .gte('created_at', periodStart)
 
-    currentScanCount = scanCount || 0
-  }
-  const accruedSpendAud = currentScanCount * PRICE_PER_SCAN_AUD
+  const currentScanCount = usageCount || 0
+  const pricing = subscription
+    ? getSubscriptionPricing(subscription.stripe_price_id)
+    : getOfferedPricing()
+  const accruedSpendAud = subscription ? calculateSpend(pricing, currentScanCount) : 0
 
   // Get upcoming invoice preview if customer exists
   let upcomingInvoice = null
@@ -207,53 +194,13 @@ export async function GET() {
     (!user.billing_active && !inGrace) ||
     (spendCapEnabled && accruedSpendAud >= spendCapAud)
 
-  // Inline meter event retry — fire-and-forget to avoid blocking the response.
-  // Compensates for Vercel's 24h cron limit by retrying on every billing status poll.
+  // The daily cron is slow, so also retry this user's queued events here
   if (user.stripe_customer_id) {
-    void (async () => {
-      try {
-        const { data: pendingEvents } = await supabase
-          .from('scan_usage_events')
-          .select('id, idempotency_key, stripe_customer_id, retry_count, created_at')
-          .eq('user_id', user.id)
-          .in('status', ['pending', 'failed'])
-          .lt('retry_count', 5)
-          .order('created_at', { ascending: true })
-          .limit(5)
-
-        if (!pendingEvents?.length) return
-
-        const stripe = getStripe()
-        const meterEventName = process.env.STRIPE_METER_EVENT_NAME || 'qr_scan'
-
-        for (const event of pendingEvents) {
-          try {
-            await stripe.billing.meterEvents.create({
-              event_name: meterEventName,
-              payload: { value: '1', stripe_customer_id: event.stripe_customer_id },
-              identifier: event.idempotency_key,
-              timestamp: Math.floor(new Date(event.created_at).getTime() / 1000),
-            })
-            await supabase
-              .from('scan_usage_events')
-              .update({ status: 'sent', sent_at: new Date().toISOString() })
-              .eq('id', event.id)
-          } catch (err) {
-            const newRetryCount = event.retry_count + 1
-            await supabase
-              .from('scan_usage_events')
-              .update({
-                status: newRetryCount >= 5 ? 'dead_letter' : 'failed',
-                retry_count: newRetryCount,
-                last_error: err instanceof Error ? err.message : String(err),
-              })
-              .eq('id', event.id)
-          }
-        }
-      } catch {
-        // Silent — fire-and-forget, cron is the fallback
-      }
-    })()
+    after(() =>
+      retryUsageEvents(5, user.id).catch((err) =>
+        console.error('[Billing] Inline retry failed:', err)
+      )
+    )
   }
 
   return NextResponse.json({
@@ -274,8 +221,8 @@ export async function GET() {
       accrued_spend_aud: accruedSpendAud,
       spend_cap_aud: spendCapAud,
       spend_cap_enabled: spendCapEnabled,
-      price_per_scan_aud: PRICE_PER_SCAN_AUD,
     },
+    pricing,
     upcoming_invoice: upcomingInvoice,
     grace_period: inGrace
       ? {

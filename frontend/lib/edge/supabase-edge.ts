@@ -4,6 +4,7 @@
  */
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import { isSafeHttpUrl } from '@/lib/validation/url'
 
 let edgeClient: SupabaseClient | null = null
 
@@ -71,6 +72,9 @@ export interface EdgeCampaignData {
   // Spend cap controls — determines whether cap is enforced and at what threshold
   spend_cap_enabled: boolean
   spend_cap_amount_aud: number
+  // Current subscription, used to price usage and find the period start
+  period_start: string | null
+  stripe_price_id: string | null
 }
 
 /**
@@ -84,6 +88,9 @@ export interface EdgeCampaignData {
 export async function lookupCampaign(
   slugOrCode: string
 ): Promise<EdgeCampaignData | null> {
+  // The value goes into a PostgREST filter string, so allow only code characters
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(slugOrCode)) return null
+
   const supabase = createEdgeClient()
   const normalizedCode = slugOrCode.toLowerCase()
 
@@ -112,6 +119,11 @@ export async function lookupCampaign(
           degraded_since,
           spend_cap_enabled,
           spend_cap_amount_aud,
+          billing_subscriptions (
+            status,
+            current_period_start,
+            stripe_price_id
+          ),
           meta_integrations (
             pixel_id,
             access_token,
@@ -145,12 +157,25 @@ export async function lookupCampaign(
     return null
   }
 
+  if (!isSafeHttpUrl(data.destination_url)) {
+    console.error('[Edge] Blocked unsafe destination URL:', { campaign: data.id })
+    return null
+  }
+
   // Extract user data and Meta integration from nested response
   const userData = data.users as any
   const userPixelId = userData?.meta_pixel_id
   const userEncryptedToken = userData?.meta_encrypted_access_token
   const userEncryptionIv = userData?.meta_encryption_iv
-  const metaIntegration = userData?.meta_integrations?.[0]
+  // PostgREST returns an object here because meta_integrations.user_id is unique
+  const metaIntegration = Array.isArray(userData?.meta_integrations)
+    ? userData.meta_integrations[0]
+    : userData?.meta_integrations
+  const subscription = (userData?.billing_subscriptions ?? [])
+    .filter((row: any) => ['active', 'trialing', 'past_due'].includes(row.status))
+    .sort((a: any, b: any) =>
+      String(b.current_period_start).localeCompare(String(a.current_period_start))
+    )[0]
   const isMetaActive = metaIntegration?.status === 'active'
 
   // Priority: user's direct pixel_id > full Meta integration pixel_id
@@ -181,7 +206,9 @@ export async function lookupCampaign(
     degraded_since: userData?.degraded_since || null,
     // Spend cap controls (defaults match migration 010)
     spend_cap_enabled: userData?.spend_cap_enabled ?? true,
-    spend_cap_amount_aud: userData?.spend_cap_amount_aud ?? 5000,
+    spend_cap_amount_aud: Number(userData?.spend_cap_amount_aud ?? 5000),
+    period_start: subscription?.current_period_start ?? null,
+    stripe_price_id: subscription?.stripe_price_id ?? null,
   }
 }
 
@@ -209,44 +236,4 @@ export async function lookupSuburbByPostcode(
     name: data.name,
     state: data.state,
   }
-}
-
-/**
- * Record a scan event (non-blocking)
- * Returns immediately, scan is recorded asynchronously
- */
-export async function recordScan(scanData: {
-  campaign_id: string
-  visitor_id: string
-  ip_address_hash: string
-  latitude: number | null
-  longitude: number | null
-  suburb: string | null
-  postcode: string | null
-  state: string | null
-  country: string
-  user_agent: string
-  device_type: 'mobile' | 'tablet' | 'desktop'
-  browser: string
-  os: string
-  referrer: string | null
-  cookie_expires_at: string
-  is_first_scan: boolean
-  meta_event_id: string | null
-}): Promise<void> {
-  const supabase = createEdgeClient()
-
-  // Fire and forget - don't await
-  void supabase
-    .from('scans')
-    .insert({
-      ...scanData,
-      scanned_at: new Date().toISOString(),
-    })
-    .then(
-      () => {},
-      (err) => {
-        console.error('[Edge] Failed to record scan:', err)
-      }
-    )
 }

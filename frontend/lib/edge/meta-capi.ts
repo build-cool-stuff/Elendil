@@ -51,17 +51,8 @@ interface MetaCapiPayload {
 }
 
 /**
- * Meta CAPI response
- */
-interface MetaCapiResponse {
-  events_received: number
-  messages: string[]
-  fbtrace_id: string
-}
-
-/**
- * Fire a Meta CAPI event (non-blocking)
- * Returns immediately, event is sent asynchronously
+ * Send a Meta CAPI event. Never throws.
+ * Call inside after() so the visitor does not wait for it.
  */
 export async function fireMetaCapiEvent(params: {
   pixelId: string
@@ -86,7 +77,7 @@ export async function fireMetaCapiEvent(params: {
     return
   }
 
-  const endpoint = `https://graph.facebook.com/v18.0/${params.pixelId}/events`
+  const endpoint = `https://graph.facebook.com/v23.0/${params.pixelId}/events`
 
   const payload: MetaCapiPayload = {
     data: [
@@ -102,13 +93,13 @@ export async function fireMetaCapiEvent(params: {
     payload.test_event_code = params.testEventCode
   }
 
-  // Fire and forget
-  fetch(endpoint, {
+  await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000),
   })
     .then(async (response) => {
       if (!response.ok) {

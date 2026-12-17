@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
 import { checkAdminApi } from '@/lib/admin/auth'
 import { createServerClient } from '@/lib/supabase/server'
-
-const PRICE_PER_SCAN_AUD = 20
+import { calculateSpend, getSubscriptionPricing } from '@/lib/billing/pricing'
 
 /**
  * GET /api/admin/stats
@@ -32,6 +31,8 @@ export async function GET() {
     billingActiveResult,
     openTicketsResult,
     pendingTasksResult,
+    subscriptionsResult,
+    billedScansResult,
   ] = await Promise.all([
     // Total users
     supabase.from('users').select('*', { count: 'exact', head: true }),
@@ -55,10 +56,21 @@ export async function GET() {
     supabase.from('support_tickets').select('*', { count: 'exact', head: true }).in('status', ['open', 'in_progress']),
     // Pending dev tasks
     supabase.from('admin_tasks').select('*', { count: 'exact', head: true }).in('status', ['todo', 'in_progress']),
+    // Paying subscriptions and what they were billed for
+    supabase.from('billing_subscriptions').select('user_id, stripe_price_id').in('status', ['active', 'trialing', 'past_due']),
+    supabase.from('scan_usage_events').select('user_id').gte('created_at', thirtyDaysAgo).limit(10000),
   ])
 
   const billableScans30d = firstScans30dResult.count || 0
-  const revenue30d = billableScans30d * PRICE_PER_SCAN_AUD
+  const scansByUser = new Map<string, number>()
+  for (const { user_id } of billedScansResult.data ?? []) {
+    scansByUser.set(user_id, (scansByUser.get(user_id) ?? 0) + 1)
+  }
+  const revenue30d = (subscriptionsResult.data ?? []).reduce(
+    (sum, row) =>
+      sum + calculateSpend(getSubscriptionPricing(row.stripe_price_id), scansByUser.get(row.user_id) ?? 0),
+    0
+  )
 
   return NextResponse.json({
     users: {
@@ -77,7 +89,6 @@ export async function GET() {
     },
     revenue: {
       last_30d_aud: revenue30d,
-      price_per_scan_aud: PRICE_PER_SCAN_AUD,
     },
     billing: {
       active_subscribers: billingActiveResult.count || 0,

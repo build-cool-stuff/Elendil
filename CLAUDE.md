@@ -15,7 +15,7 @@
 - `frontend/` — Next.js app (all development happens here)
 - `shared-components/` — Radix UI wrapper package
 - `scripts/` — Utility scripts (seed-suburbs.ts)
-- `supabase/migrations/` — 11 SQL migrations (001–011)
+- `supabase/migrations/` — 14 SQL migrations (001–014)
 
 ## Commands
 ```bash
@@ -82,17 +82,18 @@ QR scan → GET /go/[slug] (Edge, <50ms)
 The dashboard uses Next.js App Router nested routes with a shared `layout.tsx`. Every tab has a unique slug:
 - `/dashboard` — Redirects to `/dashboard/qr-codes` (server-side `redirect()`)
 - `/dashboard/qr-codes` — QR Code Generator
-- `/dashboard/map` — Heat Map (coming soon)
-- `/dashboard/campaigns` — Meta Campaigns (coming soon)
+- `/dashboard/analytics` — Scans by day, hour, device, suburb and campaign
+- `/dashboard/map` — Scan map (Leaflet + OpenStreetMap)
+- `/dashboard/campaigns` — Redirects to analytics until Meta OAuth exists
 - `/dashboard/billing` — Billing & usage panel (handles Stripe `?billing=success` callback)
 - `/dashboard/settings` — Meta Pixel, CAPI token, appearance
-- `/dashboard/support` — Founder contact
+- `/dashboard/support` — Support tickets with replies
 
 The layout persists the WebGL shader background, sidebar nav, mobile drawer, and billing warnings across all tab navigations. Navigation uses `<Link>` with `usePathname()` for active state.
 
 ## Routes
-- **Public:** `/`, `/login`, `/signup`, `/go/[slug]`, `/go/[slug]/bridge`, `/q/[code]` (alternate QR lookup)
-- **Protected:** `/dashboard/*`, `/admin/*`, `/api/campaigns`, `/api/campaigns/[id]`, `/api/user/settings`, `/api/billing/*`, `/api/scans`, `/api/admin/*`
+- **Public:** `/`, `/login`, `/signup`, `/go/[slug]`, `/go/[slug]/bridge`, `/privacy`, `/q/[code]` (old links, redirected to `/go`)
+- **Protected:** `/dashboard/*`, `/admin/*`, `/api/campaigns`, `/api/campaigns/[id]`, `/api/user/settings`, `/api/billing/*`, `/api/analytics`, `/api/support/tickets`, `/api/admin/*`
 - **Billing API:** `/api/billing/setup` (checkout session), `/api/billing/portal` (Stripe customer portal), `/api/billing/status` (comprehensive billing status), `/api/billing/spend-cap` (GET/PATCH spend cap settings)
 - **Webhooks:** `/api/webhooks/clerk` (Svix-verified user sync), `/api/webhooks/stripe` (signature-verified billing events)
 - **Internal:** `/api/billing/emit-usage` (API key, Node-only Stripe meter emission)
@@ -101,6 +102,11 @@ The layout persists the WebGL shader background, sidebar nav, mobile drawer, and
 ## Billing Architecture
 
 ### Pricing Model
+Prices live in `frontend/lib/billing/pricing.ts`. Never hardcode a price elsewhere.
+- **Flat plan + overage** turns on when `STRIPE_PLAN_PRICE_ID`, `STRIPE_OVERAGE_PRICE_ID` and the three `BILLING_PLAN_*` numbers are all set. The overage price uses the same meter, with a free first tier equal to the included scans.
+- Until then, and for old subscriptions, the legacy price below applies.
+
+**Legacy price**
 - **$20 AUD per unique scan** (first scan per device per campaign, deduplicated via `is_first_scan` cookie tracking)
 - **Configurable monthly spend cap** — per-user, default $5,000 AUD (toggle on/off + adjustable amount via dashboard)
 - **Billing cycle:** Monthly, in arrears (charged after usage accrues)
@@ -199,7 +205,14 @@ When degraded, the dashboard shows "X leads missed since [date]" — counts `is_
 10. `010_admin_panel.sql` — Admin panel tables (support_tickets, ticket_replies, admin_notes, admin_tasks)
 11. `011_spend_cap_controls.sql` — Per-user spend cap on/off toggle + adjustable amount
 
+12. `012` — RLS on suburbs
+13. `013_security_hardening_and_analytics.sql` — Policy and view lockdown, `get_scan_analytics()`
+14. `014_grant_service_role.sql` — Server key access to billing, support and admin tables
+
+New tables may get no grants by default. Every migration that creates a table must `GRANT` to `service_role`.
+
 ## Env Vars
+See `frontend/.env.example` for the full list.
 ```
 NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, CLERK_WEBHOOK_SECRET
@@ -217,7 +230,7 @@ NEXT_PUBLIC_ADMIN_USER_ID (same value, client-side admin UI toggle)
 QR gen + campaign CRUD, Edge redirect + bridge, BigDataCloud geo, Meta CAPI, Clerk auth + Supabase sync, cookie tracking, dashboard with filters + billing panel + billing warnings, landing page with WebGL shaders, Stripe metered billing ($20 AUD/scan, configurable spend cap with on/off toggle, 24h grace period, write-ahead meter events with retry queue, missed leads tracking, spend cap enforced at Edge redirect level), admin panel (users, billing, tickets, tasks, notes)
 
 ## Not Yet Built
-Analytics dashboard (heat maps, charts), Meta OAuth flow, campaign attribution/ROI, custom domains, A/B testing
+Meta OAuth flow, campaign attribution/ROI, custom domains, A/B testing
 
 ## Allowed Tools (no confirmation needed)
 Claude is explicitly allowed to do all of the following without asking for permission:

@@ -13,8 +13,11 @@ const figtree = Figtree({
 })
 
 export const metadata: Metadata = {
-  title: "Elendil",
-  description: "QR Tracking Platform for Real Estate Professionals",
+  metadataBase: new URL("https://elendil-iota.vercel.app"),
+  title: { default: "Elendil: QR code tracking for real estate agents", template: "%s | Elendil" },
+  description:
+    "Make QR codes for signboards, flyers and letterbox drops. See how many people scan each one, when, and from which area.",
+  openGraph: { siteName: "Elendil", locale: "en_AU", type: "website", images: ["/logo.png"] },
 }
 
 export default function RootLayout({
@@ -24,34 +27,7 @@ export default function RootLayout({
 }>) {
   return (
     <ClerkProvider>
-      <html lang="en" className={`${figtree.variable} antialiased`}>
-        <head>
-          {/* Meta Pixel Code */}
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '1215149140131480');
-fbq('track', 'PageView');`,
-            }}
-          />
-          <noscript>
-            <img
-              height="1"
-              width="1"
-              style={{ display: 'none' }}
-              src="https://www.facebook.com/tr?id=1215149140131480&ev=PageView&noscript=1"
-              alt=""
-            />
-          </noscript>
-          {/* End Meta Pixel Code */}
-        </head>
+      <html lang="en-AU" className={`${figtree.variable} antialiased`}>
         <body className="font-sans">
           {children}
           <Toaster theme="dark" position="top-right" richColors />

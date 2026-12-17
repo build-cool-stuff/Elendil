@@ -122,7 +122,7 @@ export default function AdminNotesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Notes</h1>
-          <p className="text-white/50 text-sm mt-1">Personal notes and reminders</p>
+          <p className="text-white/75 text-sm mt-1">Personal notes and reminders</p>
         </div>
         <Button
           variant="glass"
@@ -184,7 +184,7 @@ export default function AdminNotesPage() {
       ) : notes.length === 0 ? (
         <Card variant="glass" className="p-12 text-center">
           <StickyNote className="h-10 w-10 mx-auto mb-3 text-white/20" />
-          <p className="text-white/40">No notes yet. Create one to get started.</p>
+          <p className="text-white/75">No notes yet. Create one to get started.</p>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -209,20 +209,20 @@ export default function AdminNotesPage() {
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2">
                   <button
                     onClick={(e) => { e.stopPropagation(); togglePin(note) }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-yellow-400 hover:bg-white/10 transition-colors"
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/75 hover:text-yellow-400 hover:bg-white/10 transition-colors"
                     title={note.pinned ? "Unpin" : "Pin"}
                   >
                     {note.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); deleteNote(note.id) }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-red-400 hover:bg-white/10 transition-colors"
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/75 hover:text-red-400 hover:bg-white/10 transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
-              <p className="text-white/30 text-xs line-clamp-4 whitespace-pre-wrap">
+              <p className="text-white/75 text-xs line-clamp-4 whitespace-pre-wrap">
                 {note.content || "Empty note"}
               </p>
               <p className="text-white/15 text-xs mt-3">

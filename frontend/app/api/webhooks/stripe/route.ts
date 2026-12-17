@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe/client'
 import { createServerClient } from '@/lib/supabase/server'
+import { toSubscriptionRow } from '@/lib/stripe/billing'
+
+/** A 500 makes Stripe send the event again */
+function retryLater(message: string, error: unknown) {
+  console.error(`[Stripe] ${message}:`, error)
+  return NextResponse.json({ error: message }, { status: 500 })
+}
 
 export const maxDuration = 30
 
@@ -12,7 +19,7 @@ export const maxDuration = 30
  * Signature-verified, no auth required.
  */
 export async function POST(request: NextRequest) {
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim()
   if (!webhookSecret) {
     console.error('STRIPE_WEBHOOK_SECRET is not set')
     return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 500 })
@@ -52,40 +59,25 @@ export async function POST(request: NextRequest) {
 
       const { data: user, error: userError } = await supabase
         .from('users')
-        .select('id, grace_period_end')
+        .select('id, grace_period_end, degraded_since')
         .eq('stripe_customer_id', customerId)
-        .single()
+        .maybeSingle()
 
-      if (userError || !user) {
-        console.error(`[Stripe] User not found for customer ${customerId}:`, userError?.message)
+      if (userError) return retryLater('User lookup failed', userError)
+      if (!user) {
+        console.error(`[Stripe] No user for customer ${customerId}`)
         return NextResponse.json({ received: true, warning: 'user_not_found' })
       }
 
       // Upsert billing subscription
       const { error: upsertError } = await supabase
         .from('billing_subscriptions')
-        .upsert(
-          {
-            user_id: user.id,
-            stripe_subscription_id: subscription.id,
-            stripe_price_id: subscription.items.data[0]?.price?.id || null,
-            status: subscription.status,
-            current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
-            current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
-            cancel_at_period_end: subscription.cancel_at_period_end,
-            canceled_at: subscription.canceled_at
-              ? new Date(subscription.canceled_at * 1000).toISOString()
-              : null,
-            ended_at: subscription.ended_at
-              ? new Date(subscription.ended_at * 1000).toISOString()
-              : null,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'stripe_subscription_id' }
-        )
+        .upsert(toSubscriptionRow(subscription, user.id), {
+          onConflict: 'stripe_subscription_id',
+        })
 
       if (upsertError) {
-        console.error(`[Stripe] Failed to upsert subscription:`, upsertError)
+        return retryLater('Failed to save subscription', upsertError)
       }
 
       const isActive = ['active', 'trialing'].includes(subscription.status)
@@ -97,7 +89,7 @@ export async function POST(request: NextRequest) {
         // Subscription is active — clear any grace period / degraded state
         userUpdate.grace_period_end = null
         userUpdate.degraded_since = null
-      } else if (subscription.status === 'past_due' && !user.grace_period_end) {
+      } else if (subscription.status === 'past_due' && !user.grace_period_end && !user.degraded_since) {
         // Subscription went past_due — set grace period if not already set
         // (handles race with invoice.payment_failed)
         const gracePeriodEnd = new Date()
@@ -112,7 +104,7 @@ export async function POST(request: NextRequest) {
         .eq('stripe_customer_id', customerId)
 
       if (updateError) {
-        console.error(`[Stripe] Failed to update user:`, updateError)
+        return retryLater('Failed to update user', updateError)
       }
 
       console.log(`[Stripe] Subscription ${subscription.status}: ${subscription.id}, user: ${user.id}, billing_active: ${isActive}`)
@@ -170,16 +162,24 @@ export async function POST(request: NextRequest) {
         ? invoice.customer
         : (invoice.customer as Stripe.Customer)?.id
 
-      // Payment succeeded — clear grace period and degraded state
-      if (customerId) {
-        await supabase
-          .from('users')
-          .update({
-            billing_active: true,
-            grace_period_end: null,
-            degraded_since: null,
-          })
-          .eq('stripe_customer_id', customerId)
+      // The last invoice of a canceled subscription is also "paid", so ask
+      // Stripe for the real state before turning premium back on.
+      const subId = typeof invoice.subscription === 'string'
+        ? invoice.subscription
+        : invoice.subscription?.id
+      if (customerId && subId) {
+        const subscription = await getStripe().subscriptions.retrieve(subId)
+        if (['active', 'trialing'].includes(subscription.status)) {
+          const { error } = await supabase
+            .from('users')
+            .update({
+              billing_active: true,
+              grace_period_end: null,
+              degraded_since: null,
+            })
+            .eq('stripe_customer_id', customerId)
+          if (error) return retryLater('Failed to restore billing', error)
+        }
       }
 
       console.log(`[Stripe] Invoice paid: ${invoice.id}, amount: ${invoice.amount_paid}, grace cleared`)
@@ -212,11 +212,12 @@ export async function POST(request: NextRequest) {
       if (customerId) {
         const { data: user } = await supabase
           .from('users')
-          .select('grace_period_end')
+          .select('grace_period_end, degraded_since')
           .eq('stripe_customer_id', customerId)
-          .single()
+          .maybeSingle()
 
-        if (user && !user.grace_period_end) {
+        // Already degraded: a later retry must not hand out another free day
+        if (user && !user.grace_period_end && !user.degraded_since) {
           const gracePeriodEnd = new Date()
           gracePeriodEnd.setDate(gracePeriodEnd.getDate() + 1) // 24 hours
           await supabase

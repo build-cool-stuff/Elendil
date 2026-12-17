@@ -28,6 +28,16 @@ export interface GeoData {
  *
  * @see https://vercel.com/docs/edge-network/headers#x-vercel-ip-country
  */
+/** Vercel URL-encodes city names, e.g. "Gold%20Coast" */
+function decodeHeader(value: string | null): string | null {
+  if (!value) return null
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 export function extractGeoFromHeaders(headers: Headers): GeoData {
   const latitude = headers.get('x-vercel-ip-latitude')
   const longitude = headers.get('x-vercel-ip-longitude')
@@ -35,7 +45,7 @@ export function extractGeoFromHeaders(headers: Headers): GeoData {
   return {
     country: headers.get('x-vercel-ip-country'),
     countryRegion: headers.get('x-vercel-ip-country-region'),
-    city: headers.get('x-vercel-ip-city'),
+    city: decodeHeader(headers.get('x-vercel-ip-city')),
     postalCode: headers.get('x-vercel-ip-postal-code'),
     latitude: latitude ? parseFloat(latitude) : null,
     longitude: longitude ? parseFloat(longitude) : null,

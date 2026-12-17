@@ -2,6 +2,7 @@ import { Webhook } from "svix"
 import { headers } from "next/headers"
 import { WebhookEvent } from "@clerk/nextjs/server"
 import { createServerClient } from "@/lib/supabase/server"
+import { cancelAllSubscriptions } from "@/lib/stripe/billing"
 
 /**
  * POST /api/webhooks/clerk
@@ -37,8 +38,7 @@ export async function POST(request: Request) {
   }
 
   // Get body
-  const payload = await request.json()
-  const body = JSON.stringify(payload)
+  const body = await request.text()
 
   // Verify webhook signature
   const wh = new Webhook(WEBHOOK_SECRET)
@@ -129,6 +129,21 @@ export async function POST(request: Request) {
 
       if (!id) {
         return new Response("No user ID provided", { status: 400 })
+      }
+
+      // Stop billing first. Once the row is gone, the Stripe link is lost.
+      const { data: user } = await supabase
+        .from("users")
+        .select("stripe_customer_id")
+        .eq("clerk_id", id)
+        .maybeSingle()
+      if (user?.stripe_customer_id) {
+        try {
+          await cancelAllSubscriptions(user.stripe_customer_id)
+        } catch (err) {
+          console.error("Failed to cancel subscriptions for deleted user:", err)
+          return new Response("Failed to cancel subscriptions", { status: 500 })
+        }
       }
 
       const { error } = await supabase.from("users").delete().eq("clerk_id", id)

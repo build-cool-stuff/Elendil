@@ -6,11 +6,10 @@ const isPublicRoute = createRouteMatcher([
   "/login(.*)",          // Login page (public)
   "/signup(.*)",         // Signup page (public)
   "/api/webhooks/clerk(.*)",
-  "/q/(.*)",             // QR code bridge pages (legacy, public)
-  "/api/q/(.*)",         // QR code lookup API (legacy, public)
+  "/privacy",            // Privacy notice (public)
+  "/q/(.*)",             // Old QR links, redirected to /go in next.config.ts
   "/go/(.*)",            // New QR code redirect routes (Edge, public)
   "/api/go/(.*)",        // New QR code API (Edge, public)
-  "/api/scans",          // Scan recording API (public)
   "/api/webhooks/stripe(.*)",  // Stripe webhooks (signature-verified)
   "/api/cron/(.*)",      // Cron jobs (secret-protected)
   "/api/billing/emit-usage",   // Internal billing endpoint (API key-protected)

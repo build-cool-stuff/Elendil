@@ -49,7 +49,7 @@ const statusColors: Record<string, string> = {
   open: "bg-yellow-500/20 text-yellow-300",
   in_progress: "bg-blue-500/20 text-blue-300",
   resolved: "bg-green-500/20 text-green-300",
-  closed: "bg-white/10 text-white/40",
+  closed: "bg-white/10 text-white/75",
 }
 
 const priorityColors: Record<string, string> = {
@@ -92,7 +92,7 @@ export default function AdminTicketsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-white">Support Tickets</h1>
-        <p className="text-white/50 text-sm mt-1">{total} total tickets</p>
+        <p className="text-white/75 text-sm mt-1">{total} total tickets</p>
       </div>
 
       {/* Filters */}
@@ -105,7 +105,7 @@ export default function AdminTicketsPage() {
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 statusFilter === f.value
                   ? "bg-white/15 text-white"
-                  : "bg-white/5 text-white/50 hover:bg-white/10 hover:text-white/70"
+                  : "bg-white/5 text-white/75 hover:bg-white/10 hover:text-white/70"
               }`}
             >
               {f.label}
@@ -124,7 +124,7 @@ export default function AdminTicketsPage() {
           ))
         ) : tickets.length === 0 ? (
           <Card variant="glass" className="p-12">
-            <div className="text-center text-white/40">
+            <div className="text-center text-white/75">
               <TicketCheck className="h-10 w-10 mx-auto mb-3 opacity-50" />
               <p>No tickets found</p>
             </div>
@@ -138,12 +138,12 @@ export default function AdminTicketsPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-1">
-                        <StatusIcon className={`h-4 w-4 shrink-0 ${statusColors[ticket.status]?.split(" ")[1] || "text-white/40"}`} />
+                        <StatusIcon className={`h-4 w-4 shrink-0 ${statusColors[ticket.status]?.split(" ")[1] || "text-white/75"}`} />
                         <h3 className="text-white font-medium truncate">{ticket.subject}</h3>
                       </div>
-                      <p className="text-white/40 text-sm line-clamp-1">{ticket.message}</p>
+                      <p className="text-white/75 text-sm line-clamp-1">{ticket.message}</p>
                       <div className="flex items-center gap-3 mt-2">
-                        <p className="text-white/30 text-xs">
+                        <p className="text-white/75 text-xs">
                           {ticket.users.full_name || ticket.users.email}
                         </p>
                         <p className="text-white/20 text-xs">
@@ -170,7 +170,7 @@ export default function AdminTicketsPage() {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
-          <p className="text-white/40 text-sm">Page {page} of {totalPages}</p>
+          <p className="text-white/75 text-sm">Page {page} of {totalPages}</p>
           <div className="flex gap-2">
             <Button variant="glass" size="sm" onClick={() => setPage(page - 1)} disabled={page <= 1}>
               <ChevronLeft className="h-4 w-4" />

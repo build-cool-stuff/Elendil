@@ -1,5 +1,8 @@
 import QRCode from 'qrcode'
-import { nanoid } from 'nanoid'
+import { customAlphabet } from 'nanoid'
+
+// No look-alike characters (0/o, 1/l/i), so a code can be read out or typed
+const generateCode = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10)
 
 export interface QRCodeGenerationResult {
   trackingCode: string
@@ -36,8 +39,7 @@ export class QRCodeService {
       }
       return customCode.toLowerCase()
     }
-    // Generate an 8-character unique code
-    return nanoid(8).toLowerCase()
+    return generateCode()
   }
 
   /**
@@ -66,8 +68,8 @@ export class QRCodeService {
     const trackingUrl = this.buildTrackingUrl(trackingCode, baseUrl)
 
     const qrOptions = {
-      width: options.width || 300,
-      margin: options.margin || 2,
+      width: options.width || 1200, // Sharp at flyer size (about 10cm at 300dpi)
+      margin: options.margin || 4, // Quiet zone the QR standard asks for
       color: options.color || { dark: '#000000', light: '#ffffff' },
       errorCorrectionLevel: 'H' as const, // High error correction for reliability
     }

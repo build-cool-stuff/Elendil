@@ -41,7 +41,7 @@ export async function GET() {
 
   return NextResponse.json({
     spend_cap_enabled: user?.spend_cap_enabled ?? true,
-    spend_cap_amount_aud: user?.spend_cap_amount_aud ?? 5000,
+    spend_cap_amount_aud: Number(user?.spend_cap_amount_aud ?? 5000),
   })
 }
 
@@ -107,7 +107,7 @@ export async function PATCH(request: Request) {
 
   return NextResponse.json({
     spend_cap_enabled: user?.spend_cap_enabled ?? true,
-    spend_cap_amount_aud: user?.spend_cap_amount_aud ?? 5000,
+    spend_cap_amount_aud: Number(user?.spend_cap_amount_aud ?? 5000),
     message: 'Spend cap settings updated',
   })
 }

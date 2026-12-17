@@ -4,8 +4,6 @@ import { useState, useEffect } from "react"
 import { Card } from "shared-components"
 import {
   DollarSign,
-  TrendingUp,
-  Users,
   CreditCard,
   AlertTriangle,
   ScanLine,
@@ -15,7 +13,7 @@ interface Stats {
   users: { total: number; new_30d: number }
   campaigns: { total: number; active: number }
   scans: { total: number; last_30d: number; last_7d: number; billable_30d: number }
-  revenue: { last_30d_aud: number; price_per_scan_aud: number }
+  revenue: { last_30d_aud: number }
   billing: { active_subscribers: number }
   support: { open_tickets: number }
   tasks: { pending: number }
@@ -59,7 +57,7 @@ export default function AdminBillingPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-white">Billing</h1>
-          <p className="text-white/50 text-sm mt-1">Revenue and subscription overview</p>
+          <p className="text-white/75 text-sm mt-1">Revenue and subscription overview</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -80,7 +78,7 @@ export default function AdminBillingPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-white">Billing</h1>
-        <p className="text-white/50 text-sm mt-1">Revenue and subscription overview</p>
+        <p className="text-white/75 text-sm mt-1">Revenue and subscription overview</p>
       </div>
 
       {/* Revenue cards */}
@@ -91,9 +89,9 @@ export default function AdminBillingPage() {
               <DollarSign className="h-5 w-5 text-emerald-400" />
             </div>
             <div>
-              <p className="text-white/50 text-xs font-medium uppercase">Revenue (30d)</p>
+              <p className="text-white/75 text-xs font-medium uppercase">Est. revenue (30d)</p>
               <p className="text-2xl font-bold text-white">${stats.revenue.last_30d_aud.toLocaleString()}</p>
-              <p className="text-white/40 text-xs mt-1">AUD</p>
+              <p className="text-white/75 text-xs mt-1">AUD</p>
             </div>
           </div>
         </Card>
@@ -104,9 +102,9 @@ export default function AdminBillingPage() {
               <ScanLine className="h-5 w-5 text-blue-400" />
             </div>
             <div>
-              <p className="text-white/50 text-xs font-medium uppercase">Billable Scans (30d)</p>
+              <p className="text-white/75 text-xs font-medium uppercase">Billable Scans (30d)</p>
               <p className="text-2xl font-bold text-white">{stats.scans.billable_30d}</p>
-              <p className="text-white/40 text-xs mt-1">${stats.revenue.price_per_scan_aud}/scan</p>
+              <p className="text-white/75 text-xs mt-1">First scan per device</p>
             </div>
           </div>
         </Card>
@@ -117,9 +115,9 @@ export default function AdminBillingPage() {
               <CreditCard className="h-5 w-5 text-cyan-400" />
             </div>
             <div>
-              <p className="text-white/50 text-xs font-medium uppercase">Active Subscribers</p>
+              <p className="text-white/75 text-xs font-medium uppercase">Active Subscribers</p>
               <p className="text-2xl font-bold text-white">{stats.billing.active_subscribers}</p>
-              <p className="text-white/40 text-xs mt-1">of {stats.users.total} total users</p>
+              <p className="text-white/75 text-xs mt-1">of {stats.users.total} total users</p>
             </div>
           </div>
         </Card>
@@ -130,26 +128,26 @@ export default function AdminBillingPage() {
         <Card variant="glass" className="p-5">
           <div className="flex items-center gap-2 mb-3">
             <div className="w-2 h-2 rounded-full bg-green-400" />
-            <p className="text-white/60 text-sm font-medium">Active</p>
+            <p className="text-white/75 text-sm font-medium">Active</p>
           </div>
           <p className="text-xl font-bold text-white">{subscribedUsers.length}</p>
-          <p className="text-white/40 text-xs mt-1">Paying subscribers</p>
+          <p className="text-white/75 text-xs mt-1">Paying subscribers</p>
         </Card>
         <Card variant="glass" className="p-5">
           <div className="flex items-center gap-2 mb-3">
             <div className="w-2 h-2 rounded-full bg-red-400" />
-            <p className="text-white/60 text-sm font-medium">Degraded</p>
+            <p className="text-white/75 text-sm font-medium">Degraded</p>
           </div>
           <p className="text-xl font-bold text-white">{degradedUsers.length}</p>
-          <p className="text-white/40 text-xs mt-1">Past spend cap or failed payment</p>
+          <p className="text-white/75 text-xs mt-1">Past spend cap or failed payment</p>
         </Card>
         <Card variant="glass" className="p-5">
           <div className="flex items-center gap-2 mb-3">
             <div className="w-2 h-2 rounded-full bg-white/40" />
-            <p className="text-white/60 text-sm font-medium">Free</p>
+            <p className="text-white/75 text-sm font-medium">Free</p>
           </div>
           <p className="text-xl font-bold text-white">{freeUsers.length}</p>
-          <p className="text-white/40 text-xs mt-1">No subscription yet</p>
+          <p className="text-white/75 text-xs mt-1">No subscription yet</p>
         </Card>
       </div>
 
@@ -157,7 +155,7 @@ export default function AdminBillingPage() {
       <Card variant="glass" className="p-6">
         <h2 className="text-lg font-semibold text-white mb-4">Active Subscribers</h2>
         {subscribedUsers.length === 0 ? (
-          <p className="text-white/40 text-sm py-8 text-center">No active subscribers yet</p>
+          <p className="text-white/75 text-sm py-8 text-center">No active subscribers yet</p>
         ) : (
           <div className="space-y-3">
             {subscribedUsers.map((user) => (
@@ -168,12 +166,12 @@ export default function AdminBillingPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-white text-sm font-medium truncate">{user.full_name || user.email}</p>
-                    <p className="text-white/40 text-xs truncate">{user.email}</p>
+                    <p className="text-white/75 text-xs truncate">{user.email}</p>
                   </div>
                 </div>
                 <div className="text-right shrink-0 ml-4">
                   <p className="text-white text-sm font-medium">{user.stats.scan_count} scans</p>
-                  <p className="text-white/40 text-xs">{user.stats.campaign_count} campaigns</p>
+                  <p className="text-white/75 text-xs">{user.stats.campaign_count} campaigns</p>
                 </div>
               </div>
             ))}
@@ -197,7 +195,7 @@ export default function AdminBillingPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-white text-sm font-medium truncate">{user.full_name || user.email}</p>
-                    <p className="text-white/40 text-xs truncate">{user.email}</p>
+                    <p className="text-white/75 text-xs truncate">{user.email}</p>
                   </div>
                 </div>
                 <div className="text-right shrink-0 ml-4">

@@ -10,7 +10,7 @@ import {
   HelpCircle,
   QrCode,
   MapPin,
-  Facebook,
+  BarChart3,
   CreditCard,
   Shield,
 } from "lucide-react"
@@ -22,9 +22,9 @@ type NavItem = {
 }
 
 const mainNavItems: NavItem[] = [
-  { icon: QrCode, label: "QR Code", href: "/dashboard/qr-codes" },
+  { icon: QrCode, label: "QR codes", href: "/dashboard/qr-codes" },
+  { icon: BarChart3, label: "Analytics", href: "/dashboard/analytics" },
   { icon: MapPin, label: "Map", href: "/dashboard/map" },
-  { icon: Facebook, label: "Campaigns", href: "/dashboard/campaigns" },
 ]
 
 const adminNavItems: NavItem[] = [
@@ -74,12 +74,12 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       {/* Logo */}
       <div className="flex flex-col items-center">
         <img src="/logo.png" alt="Elendil" className="h-12 w-auto mb-2" />
-        <p className="text-white/60 text-sm">QR Tracking Platform</p>
+        <p className="text-white/75 text-sm">QR Tracking Platform</p>
       </div>
 
       {/* Main Navigation */}
       <div>
-        <h4 className="text-white/60 text-xs font-medium uppercase tracking-wider mb-3 pl-3">Main Menu</h4>
+        <h4 className="text-white/75 text-xs font-medium uppercase tracking-wider mb-3 pl-3">Main Menu</h4>
         <nav className="flex flex-col gap-1">
           {mainNavItems.map((item) => (
             <NavLink key={item.href} item={item} isActive={isActive(item.href)} onClick={onNavigate} />
@@ -89,7 +89,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* Administration */}
       <div>
-        <h4 className="text-white/60 text-xs font-medium uppercase tracking-wider mb-3 pl-3">Administration</h4>
+        <h4 className="text-white/75 text-xs font-medium uppercase tracking-wider mb-3 pl-3">Administration</h4>
         <nav className="flex flex-col gap-1">
           {adminNavItems.map((item) => (
             <NavLink key={item.href} item={item} isActive={isActive(item.href)} onClick={onNavigate} />

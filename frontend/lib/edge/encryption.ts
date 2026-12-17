@@ -109,7 +109,9 @@ export async function hashSHA256(input: string): Promise<string> {
  * Hash IP address with salt for privacy
  */
 export async function hashIPAddress(ip: string): Promise<string> {
-  const salt = process.env.IP_HASH_SALT || 'free-real-estate-default-salt'
+  const salt = process.env.IP_HASH_SALT
+  // A known salt would let anyone reverse the hash by trying every address
+  if (!salt) throw new Error('IP_HASH_SALT environment variable is not set')
   return hashSHA256(`${ip}:${salt}`)
 }
 

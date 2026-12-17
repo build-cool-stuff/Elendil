@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Circle,
   Clock,
-  GripVertical,
 } from "lucide-react"
 
 interface Task {
@@ -24,7 +23,7 @@ interface Task {
 }
 
 const statusConfig: Record<string, { label: string; icon: typeof Circle; color: string }> = {
-  todo: { label: "To Do", icon: Circle, color: "text-white/40" },
+  todo: { label: "To Do", icon: Circle, color: "text-white/75" },
   in_progress: { label: "In Progress", icon: Clock, color: "text-blue-400" },
   done: { label: "Done", icon: CheckCircle2, color: "text-green-400" },
 }
@@ -130,7 +129,7 @@ export default function AdminTasksPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Dev Tasks</h1>
-          <p className="text-white/50 text-sm mt-1">
+          <p className="text-white/75 text-sm mt-1">
             {todoCount} to do, {inProgressCount} in progress, {doneCount} done
           </p>
         </div>
@@ -165,14 +164,14 @@ export default function AdminTasksPage() {
             />
             <div className="flex flex-wrap gap-4">
               <div>
-                <label className="text-white/40 text-xs font-medium block mb-1.5">Priority</label>
+                <label className="text-white/75 text-xs font-medium block mb-1.5">Priority</label>
                 <div className="flex gap-1.5">
                   {["low", "medium", "high"].map((p) => (
                     <button
                       key={p}
                       onClick={() => setNewPriority(p)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors capitalize ${
-                        newPriority === p ? priorityBadge[p] : "bg-white/5 text-white/40 hover:bg-white/10"
+                        newPriority === p ? priorityBadge[p] : "bg-white/5 text-white/75 hover:bg-white/10"
                       }`}
                     >
                       {p}
@@ -181,7 +180,7 @@ export default function AdminTasksPage() {
                 </div>
               </div>
               <div>
-                <label className="text-white/40 text-xs font-medium block mb-1.5">Due Date</label>
+                <label className="text-white/75 text-xs font-medium block mb-1.5">Due Date</label>
                 <input
                   type="date"
                   value={newDueDate}
@@ -222,7 +221,7 @@ export default function AdminTasksPage() {
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                 filter === f.value
                   ? "bg-white/15 text-white"
-                  : "text-white/40 hover:text-white/60 hover:bg-white/5"
+                  : "text-white/75 hover:text-white/60 hover:bg-white/5"
               }`}
             >
               {f.label}
@@ -241,7 +240,7 @@ export default function AdminTasksPage() {
           ))
         ) : filteredTasks.length === 0 ? (
           <Card variant="glass" className="p-12 text-center">
-            <p className="text-white/40">No tasks found</p>
+            <p className="text-white/75">No tasks found</p>
           </Card>
         ) : (
           filteredTasks.map((task) => {
@@ -258,18 +257,18 @@ export default function AdminTasksPage() {
                     <StatusIcon className="h-5 w-5" />
                   </button>
                   <div className="flex-1 min-w-0">
-                    <p className={`text-sm font-medium ${task.status === "done" ? "text-white/40 line-through" : "text-white"}`}>
+                    <p className={`text-sm font-medium ${task.status === "done" ? "text-white/75 line-through" : "text-white"}`}>
                       {task.title}
                     </p>
                     {task.description && (
-                      <p className="text-white/30 text-xs mt-1 line-clamp-2">{task.description}</p>
+                      <p className="text-white/75 text-xs mt-1 line-clamp-2">{task.description}</p>
                     )}
                     <div className="flex items-center gap-2 mt-2">
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${priorityBadge[task.priority] || ""}`}>
                         {task.priority}
                       </span>
                       {task.due_date && (
-                        <span className="flex items-center gap-1 text-white/30 text-xs">
+                        <span className="flex items-center gap-1 text-white/75 text-xs">
                           <Calendar className="h-3 w-3" />
                           {new Date(task.due_date).toLocaleDateString()}
                         </span>

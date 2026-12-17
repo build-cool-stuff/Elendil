@@ -6,6 +6,7 @@ import { WorkSection } from "@/components/landing/work-section"
 import { ServicesSection } from "@/components/landing/services-section"
 import { AboutSection } from "@/components/landing/about-section"
 import { ContactSection } from "@/components/landing/contact-section"
+import { MetaPixel } from "@/components/landing/meta-pixel"
 import { MagneticButton } from "@/components/magnetic-button"
 import { useRef, useEffect, useState } from "react"
 
@@ -173,17 +174,7 @@ export default function Home() {
 
   return (
     <>
-      {/* Meta Pixel Code - Landing Page Only (NoScript inside body) */}
-      <noscript>
-        <img
-          height="1"
-          width="1"
-          style={{ display: "none" }}
-          src="https://www.facebook.com/tr?id=1650912146078090&ev=PageView&noscript=1"
-          alt=""
-        />
-      </noscript>
-      {/* End Meta Pixel Code */}
+      <MetaPixel />
 
       <main className="relative h-screen w-full overflow-hidden bg-background">
 
@@ -237,7 +228,7 @@ export default function Home() {
         </button>
 
         <div className="hidden items-center gap-8 md:flex">
-          {["Home", "Work", "Services", "About", "Contact"].map((item, index) => (
+          {["Home", "How it works", "Features", "Why Elendil", "Get started"].map((item, index) => (
             <button
               key={item}
               onClick={() => scrollToSection(index)}
@@ -255,8 +246,8 @@ export default function Home() {
           ))}
         </div>
 
-        <MagneticButton variant="secondary" onClick={() => window.location.href = "/login"}>
-          Get Started
+        <MagneticButton variant="secondary" onClick={() => (window.location.href = "/login")}>
+          Log in
         </MagneticButton>
       </nav>
 
@@ -283,20 +274,20 @@ export default function Home() {
             </h1>
             <p className="mb-8 max-w-xl animate-in fade-in slide-in-from-bottom-4 text-lg leading-relaxed text-foreground/90 duration-1000 delay-200 md:text-xl">
               <span className="text-pretty">
-                Create QR codes that track scans, visualize locations on heat maps, and attribute conversions
-                to your physical marketing campaigns.
+                Make QR codes for signboards, flyers and letterbox drops. See how many people scan each one,
+                when, and from which area.
               </span>
             </p>
             <div className="flex animate-in fade-in slide-in-from-bottom-4 flex-col gap-4 duration-1000 delay-300 sm:flex-row sm:items-center">
               <MagneticButton
                 size="lg"
                 variant="primary"
-                onClick={() => window.location.href = "/login"}
+                onClick={() => (window.location.href = "/signup")}
               >
-                Start Free Trial
+                Create a QR code
               </MagneticButton>
-              <MagneticButton size="lg" variant="secondary" onClick={() => scrollToSection(2)}>
-                Learn More
+              <MagneticButton size="lg" variant="secondary" onClick={() => scrollToSection(1)}>
+                See how it works
               </MagneticButton>
             </div>
           </div>

@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server"
 import { NextResponse } from "next/server"
 import { createServerClient } from "@/lib/supabase/server"
 import { ensureUserExists } from "@/lib/supabase/ensure-user"
-import type { CampaignStatus, CookieDuration } from "@/lib/supabase/types"
+import { updateCampaignSchema } from "@/lib/validation/campaign"
 
 /**
  * GET /api/campaigns/[id]
@@ -99,59 +99,15 @@ export async function PATCH(
     return NextResponse.json({ error: "Campaign not found" }, { status: 404 })
   }
 
-  // Parse request body
-  const body = await request.json()
-  const updateData: Record<string, unknown> = {}
-
-  // Only allow updating specific fields
-  if (body.name !== undefined) {
-    updateData.name = body.name
-  }
-  if (body.description !== undefined) {
-    updateData.description = body.description
-  }
-  if (body.destination_url !== undefined) {
-    // Validate URL
-    try {
-      new URL(body.destination_url)
-      updateData.destination_url = body.destination_url
-    } catch {
-      return NextResponse.json(
-        { error: "Invalid destination URL" },
-        { status: 400 }
-      )
-    }
-  }
-  if (body.cookie_duration_days !== undefined) {
-    if (![30, 60, 90].includes(body.cookie_duration_days)) {
-      return NextResponse.json(
-        { error: "Cookie duration must be 30, 60, or 90 days" },
-        { status: 400 }
-      )
-    }
-    updateData.cookie_duration_days = body.cookie_duration_days as CookieDuration
-  }
-  if (body.status !== undefined) {
-    if (!["active", "paused", "archived"].includes(body.status)) {
-      return NextResponse.json(
-        { error: "Invalid status" },
-        { status: 400 }
-      )
-    }
-    updateData.status = body.status as CampaignStatus
-  }
-
-  if (Object.keys(updateData).length === 0) {
-    return NextResponse.json(
-      { error: "No valid fields to update" },
-      { status: 400 }
-    )
+  const parsed = updateCampaignSchema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
 
   // Update campaign
   const { data: campaign, error } = await supabase
     .from("campaigns")
-    .update(updateData)
+    .update(parsed.data)
     .eq("id", id)
     .eq("user_id", supabaseUserId)
     .select()

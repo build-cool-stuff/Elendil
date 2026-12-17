@@ -27,14 +27,15 @@ export function parseUserAgent(ua: string): DeviceInfo {
       browser_version: '',
       os: 'Unknown',
       os_version: '',
-      is_bot: false,
+      // Real phones always send a User-Agent
+      is_bot: true,
     }
   }
 
   const lowerUA = ua.toLowerCase()
 
   // Bot detection
-  const is_bot = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|mediapartners/i.test(ua)
+  const is_bot = /bot|crawl|spider|slurp|preview|facebookexternalhit|mediapartners|headless|^whatsapp|^curl|^wget|python|axios|node-fetch|^node$|go-http-client|okhttp|java\//i.test(ua)
 
   // Device type detection
   const device_type = detectDeviceType(lowerUA)

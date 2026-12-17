@@ -1,4 +1,5 @@
 import useSWR from "swr"
+import type { Pricing } from "@/lib/billing/pricing"
 
 export interface BillingStatus {
   billing_active: boolean
@@ -16,8 +17,8 @@ export interface BillingStatus {
     accrued_spend_aud: number
     spend_cap_aud: number
     spend_cap_enabled: boolean
-    price_per_scan_aud: number
   }
+  pricing: Pricing
   upcoming_invoice: {
     amount_due: number
     currency: string

@@ -1,86 +1,62 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { createServerClient } from '@/lib/supabase/server'
+import { ensureUserExists } from '@/lib/supabase/ensure-user'
+import { createTicketSchema } from '@/lib/validation/support'
 
 /**
  * GET /api/support/tickets
- * Returns the current user's support tickets.
+ * The signed-in user's tickets with their replies.
  */
 export async function GET() {
   const { userId: clerkId } = await auth()
-  if (!clerkId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  if (!clerkId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const supabase = createServerClient()
+  const userId = await ensureUserExists()
+  if (!userId) return NextResponse.json({ error: 'Failed to sync user' }, { status: 500 })
 
-  // Get user ID
-  const { data: user } = await supabase
-    .from('users')
-    .select('id')
-    .eq('clerk_id', clerkId)
-    .single()
-
-  if (!user) {
-    return NextResponse.json({ error: 'User not found' }, { status: 404 })
-  }
-
-  const { data: tickets, error } = await supabase
+  const { data, error } = await createServerClient()
     .from('support_tickets')
-    .select('*')
-    .eq('user_id', user.id)
+    .select(
+      'id, subject, message, status, created_at, ticket_replies(id, author_type, message, created_at)'
+    )
+    .eq('user_id', userId)
     .order('created_at', { ascending: false })
+    .order('created_at', { referencedTable: 'ticket_replies', ascending: true })
+    .limit(50)
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('[Support] List failed:', error.message)
+    return NextResponse.json({ error: 'Failed to load tickets' }, { status: 500 })
   }
-
-  return NextResponse.json({ tickets: tickets || [] })
+  return NextResponse.json({ tickets: data })
 }
 
 /**
  * POST /api/support/tickets
- * Create a new support ticket.
+ * Create a ticket.
  */
 export async function POST(request: NextRequest) {
   const { userId: clerkId } = await auth()
-  if (!clerkId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!clerkId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const parsed = createTicketSchema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
 
-  const body = await request.json()
+  const userId = await ensureUserExists()
+  if (!userId) return NextResponse.json({ error: 'Failed to sync user' }, { status: 500 })
 
-  if (!body.subject?.trim() || !body.message?.trim()) {
-    return NextResponse.json({ error: 'Subject and message are required' }, { status: 400 })
-  }
-
-  const supabase = createServerClient()
-
-  // Get user ID
-  const { data: user } = await supabase
-    .from('users')
-    .select('id')
-    .eq('clerk_id', clerkId)
-    .single()
-
-  if (!user) {
-    return NextResponse.json({ error: 'User not found' }, { status: 404 })
-  }
-
-  const { data: ticket, error } = await supabase
+  const { data, error } = await createServerClient()
     .from('support_tickets')
-    .insert({
-      user_id: user.id,
-      subject: body.subject.trim(),
-      message: body.message.trim(),
-      priority: body.priority || 'medium',
-    })
-    .select()
+    .insert({ user_id: userId, ...parsed.data })
+    .select('id')
     .single()
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('[Support] Create failed:', error.message)
+    return NextResponse.json({ error: 'Failed to send message' }, { status: 500 })
   }
-
-  return NextResponse.json(ticket, { status: 201 })
+  return NextResponse.json(data, { status: 201 })
 }

@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
   // For each user, get campaign count and scan count
   const userIds = (users || []).map(u => u.id)
 
-  let userStats: Record<string, { campaign_count: number; scan_count: number; last_scan: string | null }> = {}
+  const userStats: Record<string, { campaign_count: number; scan_count: number; last_scan: string | null }> = {}
 
   if (userIds.length > 0) {
     // Get campaign counts per user
@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
 
     // Get scan counts per campaign
     const allCampaignIds = (campaigns || []).map(c => c.id)
-    let scansByUser: Record<string, { count: number; last_scan: string | null }> = {}
+    const scansByUser: Record<string, { count: number; last_scan: string | null }> = {}
 
     if (allCampaignIds.length > 0) {
       const { data: scanData } = await supabase

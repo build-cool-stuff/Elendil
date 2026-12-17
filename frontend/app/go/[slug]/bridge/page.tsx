@@ -19,6 +19,7 @@
 
 import { useEffect, useState, useCallback, useRef, Suspense } from "react"
 import { useSearchParams, useParams } from "next/navigation"
+import { isSafeHttpUrl } from "@/lib/validation/url"
 
 interface CampaignData {
   id: string
@@ -38,7 +39,7 @@ function BridgeContent() {
   const searchParams = useSearchParams()
   const params = useParams()
   const eventId = searchParams.get("eid")
-  const isFirstScan = searchParams.get("first") === "1"
+  const token = searchParams.get("t")
   const slug = params.slug as string
   const hasTracked = useRef(false)
   const redirectStartedAt = useRef<number>(0)
@@ -63,7 +64,11 @@ function BridgeContent() {
         if (!res.ok) throw new Error("Campaign not found")
         return res.json()
       })
-      .then((data) => setCampaign(data))
+      .then((data: CampaignData) => {
+        // Never follow javascript: or other non-web links
+        if (!isSafeHttpUrl(data.destination_url)) throw new Error("Unsafe destination")
+        setCampaign(data)
+      })
       .catch(() => setError("This link is no longer active"))
   }, [slug])
 
@@ -109,7 +114,7 @@ function BridgeContent() {
     const pixelInitKey = `__elendil_pixel_${campaign.pixel_id}`
     if (!w[pixelInitKey]) {
       fbq("init", campaign.pixel_id)
-      fbq("track", "PageView")
+      fbq("trackSingle", campaign.pixel_id, "PageView")
       w[pixelInitKey] = true
     }
 
@@ -120,9 +125,9 @@ function BridgeContent() {
     }
 
     if (eventId) {
-      fbq("trackCustom", "QRCodeScan", eventParams, { eventID: eventId })
+      fbq("trackSingleCustom", campaign.pixel_id, "QRCodeScan", eventParams, { eventID: eventId })
     } else {
-      fbq("trackCustom", "QRCodeScan", eventParams)
+      fbq("trackSingleCustom", campaign.pixel_id, "QRCodeScan", eventParams)
     }
 
     setTrackingStatus((prev) => ({ ...prev, pixelComplete: true }))
@@ -140,11 +145,8 @@ function BridgeContent() {
         headers: { "Content-Type": "application/json" },
         keepalive: true,
         body: JSON.stringify({
-          event_id: eventId,
-          is_first_scan: isFirstScan,
+          token,
           referrer: document.referrer || null,
-          screen_width: window.screen.width,
-          screen_height: window.screen.height,
         }),
       })
 
@@ -162,7 +164,7 @@ function BridgeContent() {
         scanRecorded: true,
       }))
     }
-  }, [campaign, slug, eventId, isFirstScan])
+  }, [campaign, slug, token])
 
   // Start tracking when campaign loads
   useEffect(() => {
@@ -181,7 +183,8 @@ function BridgeContent() {
     redirectStartedAt.current = Date.now()
 
     const timer = setTimeout(() => {
-      window.location.href = campaign.destination_url
+      // replace(): Back returns to the camera app, not to this page
+      window.location.replace(campaign.destination_url)
     }, delayMs)
 
     return () => clearTimeout(timer)
