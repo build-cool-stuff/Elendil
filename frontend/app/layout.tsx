@@ -26,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <ClerkProvider>
+    <ClerkProvider signInUrl="/login" signUpUrl="/signup">
       <html lang="en-AU" className={`${figtree.variable} antialiased`}>
         <body className="font-sans">
           {children}

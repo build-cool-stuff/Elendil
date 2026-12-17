@@ -37,7 +37,7 @@ export default clerkMiddleware(async (auth, request) => {
     // Both admin-with-?from=user and normal users land on /dashboard/qr-codes
     return NextResponse.redirect(new URL("/dashboard/qr-codes", request.url))
   }
-})
+}, { signInUrl: "/login", signUpUrl: "/signup" })
 
 export const config = {
   matcher: [
