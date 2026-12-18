@@ -15,7 +15,7 @@
 - `frontend/` — Next.js app (all development happens here)
 - `shared-components/` — Radix UI wrapper package
 - `scripts/` — Utility scripts (seed-suburbs.ts)
-- `supabase/migrations/` — 15 SQL migrations (001–015)
+- `supabase/migrations/` — 16 SQL migrations (001–016)
 
 ## Commands
 ```bash
@@ -106,6 +106,10 @@ Never hardcode a price. The admin sets two numbers at `/admin/pricing`: a flat m
 - With no rows, the original price applies: $20 AUD per unique scan (`STRIPE_PRICE_ID`). That price must stay in Stripe, because new scan prices reuse its meter.
 - Customers keep the price they signed up for. It is copied to `billing_subscriptions.flat_monthly_aud` and `per_scan_aud`.
 - Maths and wording: `frontend/lib/billing/pricing.ts`. Stripe and database: `frontend/lib/stripe/pricing.ts`.
+- **Free months:** `price_changes.free_months` (0 = off). A database trigger on `users` gives them when the account is made, once per email, with no card. `users.free_until` is the end; `signup_price_id` holds the price they were shown.
+  - While free (`getFreeUntil()` in `frontend/lib/billing/free-months.ts`): all features on, no cap, and scans are saved as `waived` usage events that never go to Stripe. Leave `waived` out of any billing count.
+  - Card added early: Stripe `trial_end` holds the first charge until the free months end. No card: they drop to basic at the end and are never charged.
+  - The popup and Billing card are in `frontend/components/dashboard/free-months.tsx`.
 - A unique scan is the first scan per device per campaign (`is_first_scan` cookie tracking)
 - **Configurable monthly spend cap** — per-user, default $5,000 AUD (toggle on/off + adjustable amount via dashboard)
 - The spend cap covers scan charges only, never the flat price
@@ -208,6 +212,7 @@ When degraded, the dashboard shows "X leads missed since [date]" — counts `is_
 13. `013_security_hardening_and_analytics.sql` — Policy and view lockdown, `get_scan_analytics()`
 14. `014_grant_service_role.sql` — Server key access to billing, support and admin tables
 15. `015_price_changes.sql` — Price history and per-subscription price
+16. `016_free_months.sql` — Free months for new accounts (trigger on `users`), `waived` usage events
 
 New tables may get no grants by default. Every migration that creates a table must `GRANT` to `service_role`.
 

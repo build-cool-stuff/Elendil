@@ -23,6 +23,7 @@ interface UserWithStats {
   stripe_customer_id: string | null
   grace_period_end: string | null
   degraded_since: string | null
+  free_until: string | null
   created_at: string
   updated_at: string
   stats: {
@@ -49,6 +50,10 @@ function BillingBadge({ user }: { user: UserWithStats }) {
   ) : user.billing_active ? (
     <span className="inline-flex shrink-0 items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-green-500/20 text-green-300">
       <CreditCard className="h-3 w-3" /> Active
+    </span>
+  ) : user.free_until && new Date(user.free_until) > new Date() ? (
+    <span className="shrink-0 whitespace-nowrap px-2 py-1 rounded-md text-xs font-medium bg-blue-500/20 text-blue-200">
+      Free until {formatDate(user.free_until)}
     </span>
   ) : (
     <span className="shrink-0 whitespace-nowrap px-2 py-1 rounded-md text-xs font-medium bg-white/10 text-white/75">

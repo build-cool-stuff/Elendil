@@ -77,6 +77,7 @@ export function toSubscriptionRow(subscription: Stripe.Subscription, userId: str
     cancel_at_period_end: subscription.cancel_at_period_end,
     canceled_at: iso(subscription.canceled_at),
     ended_at: iso(subscription.ended_at),
+    trial_end: iso(subscription.trial_end),
     updated_at: new Date().toISOString(),
   }
 }

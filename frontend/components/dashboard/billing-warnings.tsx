@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import { Card, Button } from "shared-components"
 import { AlertTriangle, X } from "lucide-react"
 import { useBillingStatus } from "@/hooks/use-billing-status"
@@ -63,6 +64,26 @@ export function BillingWarnings() {
     )
   }
 
+  // Last days of the free months with no card saved
+  if (data.free && !data.subscription) {
+    const daysLeft = Math.ceil((new Date(data.free.ends_at).getTime() - Date.now()) / 86400000)
+    if (daysLeft > WARNING_THRESHOLDS[0]) return null
+    return (
+      <Card variant="glass" className="p-3 md:p-4 border border-yellow-500/30 mb-4">
+        <div className="flex items-center gap-3">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-400" aria-hidden />
+          <p className="flex-1 text-sm text-yellow-200">
+            Your free time ends {daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}. Add a card to keep ad tracking and
+            suburb data on.
+          </p>
+          <Button variant="glass-solid" className="shrink-0" asChild>
+            <Link href="/dashboard/billing">See price</Link>
+          </Button>
+        </div>
+      </Card>
+    )
+  }
+
   if (!data.subscription) return null
 
   const periodEnd = new Date(data.subscription.current_period_end)
@@ -110,7 +131,8 @@ export function BillingWarnings() {
   }
 
   // Pre-payment warnings (5, 3, 1 day) — only for active subscriptions
-  if (!data.billing_active || data.subscription.status !== "active") return null
+  if (!data.billing_active || !["active", "trialing"].includes(data.subscription.status)) return null
+  if (data.subscription.cancel_at_period_end) return null
 
   // Find the active warning threshold
   const activeThreshold = WARNING_THRESHOLDS.find((t) => daysUntilEnd <= t)

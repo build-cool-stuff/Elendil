@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_FREE_MONTHS } from '@/lib/billing/free-months'
 
 const amount = z
   .number({ invalid_type_error: 'Enter a number' })
@@ -12,6 +13,12 @@ export const priceChangeSchema = z
     request_id: z.string().uuid(),
     flat_monthly_aud: amount,
     per_scan_aud: amount,
+    // 0 turns the offer off
+    free_months: z
+      .number({ invalid_type_error: 'Enter the number of free months' })
+      .int('Use a whole number of months')
+      .min(0, 'Free months cannot be below 0')
+      .max(MAX_FREE_MONTHS, `Use ${MAX_FREE_MONTHS} free months or fewer`),
   })
   .refine((p) => p.flat_monthly_aud > 0 || p.per_scan_aud > 0, {
     message: 'Set at least one price above $0',

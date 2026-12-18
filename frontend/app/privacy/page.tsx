@@ -31,6 +31,7 @@ const SECTIONS = [
       "We store your name, email address and the campaigns you create.",
       "Clerk handles sign-in. Stripe handles payment, so we never see your card number.",
       "Supabase stores our data and Vercel runs the website. These companies may keep data outside Australia.",
+      "If you got free months, we keep a coded form of your email after you delete your account, so the offer is used once.",
       "Our home page uses a Meta Pixel to measure our own ads.",
     ],
   },

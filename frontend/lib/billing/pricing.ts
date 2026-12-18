@@ -21,7 +21,7 @@ export function getSubscriptionPricing(
   return { flat_monthly_aud: Number(row.flat_monthly_aud), per_scan_aud: Number(row.per_scan_aud) }
 }
 
-const roundCents = (amount: number) => Math.round(amount * 100) / 100
+export const roundCents = (amount: number) => Math.round(amount * 100) / 100
 
 /** Cost of the scans alone. This is what the spend limit applies to. */
 export function calculateScanSpend(pricing: Pricing, scans: number): number {

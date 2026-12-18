@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   // Get users with pagination and optional search
   let query = supabase
     .from('users')
-    .select('id, clerk_id, email, full_name, avatar_url, billing_active, stripe_customer_id, grace_period_end, degraded_since, created_at, updated_at', { count: 'exact' })
+    .select('id, clerk_id, email, full_name, avatar_url, billing_active, stripe_customer_id, grace_period_end, degraded_since, free_until, created_at, updated_at', { count: 'exact' })
     .order('created_at', { ascending: false })
     .range(offset, offset + limit - 1)
 

@@ -6,13 +6,17 @@ import { toast } from "sonner"
 import { Button, Card } from "shared-components"
 import { ArrowRight, Loader2 } from "lucide-react"
 import { PageHeader } from "@/components/app-shell"
+import { Switch } from "@/components/switch"
+import { MAX_FREE_MONTHS, describeFreeMonths } from "@/lib/billing/free-months"
 import { calculateSpend, describePricing, formatAud, type Pricing } from "@/lib/billing/pricing"
 import { priceChangeSchema } from "@/lib/validation/pricing"
 
+type Offer = Pricing & { free_months: number }
+
 interface PricingData {
-  current: Pricing
+  current: Offer
   original: Pricing
-  history: (Pricing & { id: string; created_at: string })[]
+  history: (Offer & { id: string; created_at: string })[]
   subscribers: { total: number; on_other_price: number }
 }
 
@@ -36,7 +40,7 @@ export function PricingPanel() {
         <>
           {/* A new price resets the form */}
           <PriceForm
-            key={`${data.current.flat_monthly_aud}-${data.current.per_scan_aud}`}
+            key={`${data.current.flat_monthly_aud}-${data.current.per_scan_aud}-${data.current.free_months}`}
             data={data}
             onSaved={(next) => mutate(next, false)}
           />
@@ -58,18 +62,29 @@ function PriceForm({ data, onSaved }: { data: PricingData; onSaved: (data: Prici
   const { current, subscribers } = data
   const [flat, setFlat] = useState(String(current.flat_monthly_aud))
   const [perScan, setPerScan] = useState(String(current.per_scan_aud))
+  const [isFreeOn, setIsFreeOn] = useState(current.free_months > 0)
+  const [months, setMonths] = useState(String(current.free_months || 1))
   // Set while reviewing. One id per review, so a retry cannot save twice.
   const [requestId, setRequestId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
-  const next: Pricing = { flat_monthly_aud: toAmount(flat), per_scan_aud: toAmount(perScan) }
-  const isChanged =
+  const next: Offer = {
+    flat_monthly_aud: toAmount(flat),
+    per_scan_aud: toAmount(perScan),
+    free_months: isFreeOn ? toAmount(months) : 0,
+  }
+  const isPriceChanged =
     next.flat_monthly_aud !== current.flat_monthly_aud || next.per_scan_aud !== current.per_scan_aud
+  const isChanged = isPriceChanged || next.free_months !== current.free_months
 
   const review = (e: FormEvent) => {
     e.preventDefault()
     const id = crypto.randomUUID()
+    if (isFreeOn && !(next.free_months >= 1)) {
+      setError("Set at least 1 free month, or turn free months off")
+      return
+    }
     const parsed = priceChangeSchema.safeParse({ request_id: id, ...next })
     if (!parsed.success) {
       setError(parsed.error.issues[0].message)
@@ -90,7 +105,7 @@ function PriceForm({ data, onSaved }: { data: PricingData; onSaved: (data: Prici
       })
       const body = await res.json().catch(() => ({}))
       if (res.ok) {
-        toast.success("New price is live")
+        toast.success(isPriceChanged ? "New price is live" : "Free months saved")
         onSaved(body)
         return
       }
@@ -125,7 +140,39 @@ function PriceForm({ data, onSaved }: { data: PricingData; onSaved: (data: Prici
           />
         </fieldset>
 
-        <ExampleBills current={current} next={isChanged ? next : null} />
+        <fieldset disabled={requestId !== null} className="space-y-4 rounded-xl border border-white/15 p-4">
+          <legend className="sr-only">Free months</legend>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="font-medium">Free months for new accounts</p>
+              <p className="mt-1 text-sm text-white/75">
+                {isFreeOn
+                  ? "New accounts pay nothing and get every feature. No card is needed."
+                  : "Off. New accounts must subscribe to get full tracking."}
+              </p>
+            </div>
+            <Switch label="Free months for new accounts" checked={isFreeOn} onChange={setIsFreeOn} />
+          </div>
+          {isFreeOn && (
+            <div className="flex items-center gap-3">
+              <input
+                id="free-months"
+                aria-label="Number of free months"
+                aria-describedby="free-months-hint"
+                inputMode="numeric"
+                autoComplete="off"
+                value={months}
+                onChange={(e) => setMonths(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                className="!text-xl h-14 w-20 rounded-xl border border-white/25 bg-black/25 px-4 font-semibold tabular-nums text-white disabled:text-white/75"
+              />
+              <span id="free-months-hint" className="text-white/75">
+                month{months === "1" ? "" : "s"} free (1 to {MAX_FREE_MONTHS})
+              </span>
+            </div>
+          )}
+        </fieldset>
+
+        <ExampleBills current={current} next={isPriceChanged ? next : null} />
 
         {error && (
           <p role="alert" className="text-red-300">
@@ -138,19 +185,34 @@ function PriceForm({ data, onSaved }: { data: PricingData; onSaved: (data: Prici
             Review change
           </Button>
         ) : (
-          <div className="space-y-4 rounded-xl bg-white/[0.06] p-4" role="group" aria-label="Confirm new price">
+          <div className="space-y-4 rounded-xl bg-white/[0.06] p-4" role="group" aria-label="Confirm change">
             <div>
-              <p className="text-lg font-semibold">New price: {describePricing(next)}</p>
+              <p className="text-lg font-semibold">
+                {isPriceChanged ? "New price" : "Price stays"}: {describePricing(next)}
+              </p>
+              <p className="mt-1 font-medium">
+                {next.free_months > 0
+                  ? `New accounts get their ${describeFreeMonths(next.free_months)} free.`
+                  : "New accounts get no free months."}
+              </p>
               <p className="mt-1 text-white/80">
-                It applies to everyone who subscribes from now on.
-                {subscribers.total > 0 &&
+                {next.free_months > 0
+                  ? "Only accounts made from now on get this, once per email. After that they pay the price above if they add a card."
+                  : current.free_months > 0
+                    ? "Accounts already in their free months keep them."
+                    : "This applies to everyone who subscribes from now on."}
+                {isPriceChanged &&
+                  current.free_months > 0 &&
+                  " Accounts in their free months keep the price they were shown."}
+                {isPriceChanged &&
+                  subscribers.total > 0 &&
                   ` ${people(subscribers.total)} already subscribed will keep the price they signed up for.`}
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button type="button" variant="glass-solid" size="xl" onClick={save} disabled={isSaving} autoFocus>
                 {isSaving && <Loader2 className="animate-spin" />}
-                {isSaving ? "Saving..." : "Set new price"}
+                {isSaving ? "Saving..." : isPriceChanged ? "Set new price" : "Save free months"}
               </Button>
               <Button type="button" variant="glass" size="xl" onClick={() => setRequestId(null)} disabled={isSaving}>
                 Keep editing
@@ -251,7 +313,7 @@ function PriceHistory({ data }: { data: PricingData }) {
           <HistoryRow
             key={change.id}
             change={change}
-            previous={history[i + 1] ?? original}
+            previous={history[i + 1] ?? { ...original, free_months: 0 }}
             isCurrent={i === 0}
           />
         ))}
@@ -272,8 +334,8 @@ function HistoryRow({
   previous,
   isCurrent,
 }: {
-  change: Pricing & { created_at: string }
-  previous: Pricing
+  change: Offer & { created_at: string }
+  previous: Offer
   isCurrent: boolean
 }) {
   return (
@@ -287,23 +349,36 @@ function HistoryRow({
       <dl className="flex flex-col gap-1 sm:items-end">
         <Change label="Flat" from={previous.flat_monthly_aud} to={change.flat_monthly_aud} />
         <Change label="Per scan" from={previous.per_scan_aud} to={change.per_scan_aud} />
+        {(previous.free_months > 0 || change.free_months > 0) && (
+          <Change label="Free months" from={previous.free_months} to={change.free_months} format={String} />
+        )}
       </dl>
     </li>
   )
 }
 
-function Change({ label, from, to }: { label: string; from: number; to: number }) {
+function Change({
+  label,
+  from,
+  to,
+  format = formatAud,
+}: {
+  label: string
+  from: number
+  to: number
+  format?: (n: number) => string
+}) {
   return (
     <div className="flex items-center gap-2 tabular-nums">
       <dt className="text-white/75">{label}</dt>
       <dd className="flex items-center gap-2">
         {from === to ? (
-          <span>{formatAud(to)}, no change</span>
+          <span>{format(to)}, no change</span>
         ) : (
           <>
-            <span className="text-white/75">{formatAud(from)}</span>
+            <span className="text-white/75">{format(from)}</span>
             <ArrowRight className="h-4 w-4 text-white/60" aria-label="to" />
-            <span className="font-semibold">{formatAud(to)}</span>
+            <span className="font-semibold">{format(to)}</span>
           </>
         )}
       </dd>

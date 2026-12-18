@@ -11,6 +11,9 @@ import type { DeviceInfo } from './user-agent'
 const MAX_BILLABLE_PER_IP_PER_DAY = 10
 const DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000
 
+/** bill: charge it. waive: count it as a free month saving. none: leave it out. */
+export type ScanCharge = 'bill' | 'waive' | 'none'
+
 export interface ScanInput {
   campaign: EdgeCampaignData
   eventId: string
@@ -22,8 +25,7 @@ export interface ScanInput {
   referrer: string | null
   cookieExpiresAt: Date
   isFirstScan: boolean
-  /** Subscription is paid up and premium features were delivered */
-  canBill: boolean
+  charge: ScanCharge
 }
 
 /**
@@ -65,9 +67,9 @@ export async function recordScan(input: ScanInput): Promise<void> {
 
     const isHidden = geo.is_vpn || geo.is_proxy || geo.is_tor
     const billable =
-      input.canBill &&
+      input.charge !== 'none' &&
       input.isFirstScan &&
-      !!campaign.stripe_customer_id &&
+      (input.charge === 'waive' || !!campaign.stripe_customer_id) &&
       !isHidden &&
       !(await isRepeatDevice(input))
 
@@ -121,13 +123,15 @@ export async function recordScan(input: ScanInput): Promise<void> {
       user_id: campaign.user_id,
       stripe_customer_id: campaign.stripe_customer_id,
       idempotency_key: `scan_${eventId}`,
-      status: 'pending',
+      status: input.charge === 'waive' ? 'waived' : 'pending',
       quantity: 1,
     })
     if (usageError) {
       console.error('[Scan] Failed to queue usage event:', usageError.message)
       return
     }
+    // Stripe never hears about free scans
+    if (input.charge === 'waive') return
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
     await fetch(`${appUrl}/api/billing/emit-usage`, {

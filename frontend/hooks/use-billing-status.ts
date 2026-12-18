@@ -1,4 +1,5 @@
 import useSWR from "swr"
+import type { Waived } from "@/lib/billing/free-months"
 import type { Pricing } from "@/lib/billing/pricing"
 
 export interface BillingStatus {
@@ -21,7 +22,10 @@ export interface BillingStatus {
     spend_cap_aud: number
     spend_cap_enabled: boolean
   }
+  /** What they pay, or would pay after the free months */
   pricing: Pricing
+  /** Set only while the free months are running */
+  free: { months: number; started_at: string; ends_at: string; notice_seen: boolean; waived: Waived } | null
   upcoming_invoice: {
     amount_due: number
     currency: string

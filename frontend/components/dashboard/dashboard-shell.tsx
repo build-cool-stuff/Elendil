@@ -12,6 +12,7 @@ import {
 } from "lucide-react"
 import { AppShell, type NavItem } from "@/components/app-shell"
 import { ModeSwitch } from "@/components/admin/mode-switch"
+import { FreeMonthsNotice } from "@/components/dashboard/free-months"
 import { BillingWarnings } from "@/components/dashboard/billing-warnings"
 
 const main: NavItem[] = [
@@ -51,6 +52,7 @@ export function DashboardShell({
       banner={<BillingWarnings />}
     >
       {children}
+      <FreeMonthsNotice />
     </AppShell>
   )
 }

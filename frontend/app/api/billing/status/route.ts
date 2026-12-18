@@ -4,6 +4,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { ensureUserExists } from '@/lib/supabase/ensure-user'
 import { getStripe } from '@/lib/stripe/client'
 import { retryUsageEvents, toSubscriptionRow } from '@/lib/stripe/billing'
+import { calculateWaived, getFreeUntil } from '@/lib/billing/free-months'
 import { calculateScanSpend, calculateSpend, getSubscriptionPricing } from '@/lib/billing/pricing'
 import { getOfferedPricing } from '@/lib/stripe/pricing'
 
@@ -28,7 +29,7 @@ export async function GET() {
   // Get user with billing info — includes spend cap settings
   const { data: user, error: userError } = await supabase
     .from('users')
-    .select('id, stripe_customer_id, billing_active, grace_period_end, degraded_since, spend_cap_enabled, spend_cap_amount_aud')
+    .select('id, stripe_customer_id, billing_active, grace_period_end, degraded_since, spend_cap_enabled, spend_cap_amount_aud, created_at, free_months, free_until, free_notice_seen_at, signup_price_id')
     .eq('clerk_id', clerkId)
     .single()
 
@@ -78,12 +79,12 @@ export async function GET() {
       const stripe = getStripe()
       const stripeSubs = await stripe.subscriptions.list({
         customer: user.stripe_customer_id,
-        status: 'active',
-        limit: 1,
+        limit: 10,
       })
+      // Trialing is someone who added a card during their free months
+      const stripeSub = stripeSubs.data.find((s) => ['active', 'trialing'].includes(s.status))
 
-      if (stripeSubs.data.length > 0) {
-        const stripeSub = stripeSubs.data[0]
+      if (stripeSub) {
         const isActive = ['active', 'trialing'].includes(stripeSub.status)
 
         // Sync subscription to DB
@@ -122,6 +123,14 @@ export async function GET() {
     }
   }
 
+  const freeUntil = getFreeUntil({ free_until: user.free_until, subscription })
+
+  // Free months ended and no card was added. Nothing runs at that moment, so
+  // work it out here.
+  if (!freeUntil && user.free_until && !user.billing_active && !user.grace_period_end) {
+    user.degraded_since ??= user.free_until
+  }
+
   // Count usage in current period
   const periodStart = subscription?.current_period_start
     || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()
@@ -140,15 +149,37 @@ export async function GET() {
     .from('scan_usage_events')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
+    .neq('status', 'waived')
     .gte('created_at', periodStart)
 
   const currentScanCount = usageCount || 0
   const pricing = subscription
     ? getSubscriptionPricing(subscription)
-    : await getOfferedPricing()
+    : await getOfferedPricing(user)
   // The limit covers scan charges only. The flat price is fixed, so it cannot run over.
-  const scanSpendAud = subscription ? calculateScanSpend(pricing, currentScanCount) : 0
-  const accruedSpendAud = subscription ? calculateSpend(pricing, currentScanCount) : 0
+  const isCharged = !!subscription && !freeUntil
+  const scanSpendAud = isCharged ? calculateScanSpend(pricing, currentScanCount) : 0
+  const accruedSpendAud = isCharged ? calculateSpend(pricing, currentScanCount) : 0
+
+  let free = null
+  if (freeUntil) {
+    const { count: waivedScans } = await supabase
+      .from('scan_usage_events')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .eq('status', 'waived')
+    free = {
+      months: user.free_months,
+      started_at: user.created_at,
+      ends_at: freeUntil,
+      notice_seen: !!user.free_notice_seen_at,
+      waived: calculateWaived(pricing, {
+        startedAt: user.created_at,
+        freeMonths: user.free_months,
+        scans: waivedScans ?? 0,
+      }),
+    }
+  }
 
   // Get upcoming invoice preview if customer exists
   let upcomingInvoice = null
@@ -193,9 +224,10 @@ export async function GET() {
   // Degraded if:
   // - billing inactive (and not in grace period), OR
   // - spend cap enabled AND scan charges >= user's cap amount
+  // - never during free time
   const degraded =
-    (!user.billing_active && !inGrace) ||
-    (spendCapEnabled && scanSpendAud >= spendCapAud)
+    !freeUntil &&
+    ((!user.billing_active && !inGrace) || (spendCapEnabled && scanSpendAud >= spendCapAud))
 
   // The daily cron is slow, so also retry this user's queued events here
   if (user.stripe_customer_id) {
@@ -227,6 +259,7 @@ export async function GET() {
       spend_cap_enabled: spendCapEnabled,
     },
     pricing,
+    free,
     upcoming_invoice: upcomingInvoice,
     grace_period: inGrace
       ? {

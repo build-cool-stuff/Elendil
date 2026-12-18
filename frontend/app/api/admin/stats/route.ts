@@ -56,9 +56,9 @@ export async function GET() {
     supabase.from('support_tickets').select('*', { count: 'exact', head: true }).in('status', ['open', 'in_progress']),
     // Pending dev tasks
     supabase.from('admin_tasks').select('*', { count: 'exact', head: true }).in('status', ['todo', 'in_progress']),
-    // Paying subscriptions and what they were billed for
-    supabase.from('billing_subscriptions').select('user_id, flat_monthly_aud, per_scan_aud').in('status', ['active', 'trialing', 'past_due']),
-    supabase.from('scan_usage_events').select('user_id').gte('created_at', thirtyDaysAgo).limit(10000),
+    // Paying subscriptions and what they were billed for. Free months bring in nothing.
+    supabase.from('billing_subscriptions').select('user_id, flat_monthly_aud, per_scan_aud').in('status', ['active', 'past_due']),
+    supabase.from('scan_usage_events').select('user_id').neq('status', 'waived').gte('created_at', thirtyDaysAgo).limit(10000),
   ])
 
   const billableScans30d = firstScans30dResult.count || 0

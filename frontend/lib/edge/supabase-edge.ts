@@ -5,6 +5,7 @@
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { isSafeHttpUrl } from '@/lib/validation/url'
+import { getFreeUntil } from '@/lib/billing/free-months'
 
 let edgeClient: SupabaseClient | null = null
 
@@ -69,6 +70,8 @@ export interface EdgeCampaignData {
   // Grace period fields
   grace_period_end: string | null
   degraded_since: string | null
+  // Free time for new accounts (null when it is over or was never given)
+  free_until: string | null
   // Spend cap controls — determines whether cap is enforced and at what threshold
   spend_cap_enabled: boolean
   spend_cap_amount_aud: number
@@ -118,11 +121,13 @@ export async function lookupCampaign(
           billing_active,
           grace_period_end,
           degraded_since,
+          free_until,
           spend_cap_enabled,
           spend_cap_amount_aud,
           billing_subscriptions (
             status,
             current_period_start,
+            trial_end,
             flat_monthly_aud,
             per_scan_aud
           ),
@@ -206,6 +211,7 @@ export async function lookupCampaign(
     // Grace period fields
     grace_period_end: userData?.grace_period_end || null,
     degraded_since: userData?.degraded_since || null,
+    free_until: getFreeUntil({ free_until: userData?.free_until, subscription }),
     // Spend cap controls (defaults match migration 010)
     spend_cap_enabled: userData?.spend_cap_enabled ?? true,
     spend_cap_amount_aud: Number(userData?.spend_cap_amount_aud ?? 5000),

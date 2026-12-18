@@ -20,7 +20,7 @@ import { fetchPrecisionGeo, mergeWithVercelFallback } from '@/lib/edge/bigdatacl
 import { fireQRCodeScanEvent, extractFacebookCookies } from '@/lib/edge/meta-capi'
 import { recordScan } from '@/lib/edge/record-scan'
 import { verifyScanToken } from '@/lib/edge/scan-token'
-import { isInGracePeriod } from '@/lib/stripe/billing-check'
+import { getScanCharge, isInGracePeriod } from '@/lib/stripe/billing-check'
 
 const bodySchema = z.object({
   token: z.string().max(256),
@@ -61,9 +61,8 @@ export async function POST(
   const clientIP = extractClientIP(headers)
   const vercelGeo = extractGeoFromHeaders(headers)
   const sourceUrl = new URL(`/go/${slug}`, request.url).toString()
-  const inGrace = isInGracePeriod(campaign)
   // Billing can lapse between the redirect and this call
-  const isPremium = campaign.billing_active || inGrace
+  const isPremium = !!campaign.free_until || campaign.billing_active || isInGracePeriod(campaign)
 
   after(async () => {
     const geo = mergeWithVercelFallback(
@@ -84,7 +83,7 @@ export async function POST(
         referrer: parsed.data.referrer || null,
         cookieExpiresAt: calculateCookieExpiry(campaign.cookie_duration_days),
         isFirstScan: token.isFirstScan,
-        canBill: campaign.billing_active && !inGrace,
+        charge: getScanCharge(campaign),
       }),
       isPremium && campaign.meta_pixel_id
         ? fireQRCodeScanEvent({

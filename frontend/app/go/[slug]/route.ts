@@ -31,7 +31,7 @@ import { hashIPAddress, generateEventId } from '@/lib/edge/encryption'
 import { fireQRCodeScanEvent, extractFacebookCookies } from '@/lib/edge/meta-capi'
 import { recordScan } from '@/lib/edge/record-scan'
 import { signScanToken } from '@/lib/edge/scan-token'
-import { isInGracePeriod, isPremiumActive } from '@/lib/stripe/billing-check'
+import { getScanCharge, isPremiumActive } from '@/lib/stripe/billing-check'
 
 export async function GET(
   request: NextRequest,
@@ -97,7 +97,7 @@ export async function GET(
           referrer,
           cookieExpiresAt,
           isFirstScan,
-          canBill: isPremium && campaign.billing_active && !isInGracePeriod(campaign),
+          charge: isPremium ? getScanCharge(campaign) : 'none',
         }),
         isPremium && campaign.meta_pixel_id
           ? fireQRCodeScanEvent({

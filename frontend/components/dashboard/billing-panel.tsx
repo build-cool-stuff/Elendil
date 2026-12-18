@@ -4,15 +4,21 @@ import { useState, type ReactNode } from "react"
 import { Button, Card } from "shared-components"
 import { AlertTriangle, Check, ExternalLink, Loader2 } from "lucide-react"
 import { PageHeader } from "@/components/app-shell"
+import { FreeMonthsCard } from "@/components/dashboard/free-months"
+import { Switch } from "@/components/switch"
 import { useBillingStatus, type BillingStatus } from "@/hooks/use-billing-status"
+import { getFirstChargeTime } from "@/lib/billing/free-months"
 import {
   calculateScanSpend,
   describePricing,
   formatAud,
-  type Pricing,
 } from "@/lib/billing/pricing"
 
 const DAY_MS = 86400000
+
+/** Stripe moves the first charge back a little when the free time is nearly over */
+const firstCharge = (freeUntil: string) =>
+  new Date((getFirstChargeTime(freeUntil) ?? Date.now() / 1000) * 1000).toISOString()
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })
@@ -69,14 +75,14 @@ export function BillingPanel() {
 
   // No customer yet, checkout not finished, or subscription ended
   if (!billing.has_stripe_customer || (!billing.billing_active && !billing.subscription)) {
-    return <Setup pricing={billing.pricing} missedLeads={billing.missed_leads_count} />
+    return <Setup billing={billing} />
   }
 
   return (
     <div className="space-y-6">
       <PageHeader title="Billing" description={describePricing(billing.pricing)} />
       <Notices billing={billing} />
-      <ThisMonth billing={billing} />
+      {billing.free ? <FreeMonthsCard billing={billing} /> : <ThisMonth billing={billing} />}
       <ScanLimit
         key={`${billing.usage.spend_cap_enabled}-${billing.usage.spend_cap_aud}`}
         usage={billing.usage}
@@ -229,19 +235,12 @@ function ScanLimit({ usage, onSaved }: { usage: BillingStatus["usage"]; onSaved:
               : "Off. Scan charges have no limit."}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          aria-label="Monthly scan limit"
-          onClick={() => save({ spend_cap_enabled: !enabled })}
+        <Switch
+          label="Monthly scan limit"
+          checked={enabled}
+          onChange={(spend_cap_enabled) => save({ spend_cap_enabled })}
           disabled={isSaving}
-          className="-m-2 shrink-0 p-2 disabled:opacity-50"
-        >
-          <span className={`flex h-7 w-12 rounded-full p-0.5 transition-colors ${enabled ? "bg-blue-600" : "bg-white/25"}`}>
-            <span className={`h-6 w-6 rounded-full bg-white transition-transform ${enabled ? "translate-x-5" : ""}`} />
-          </span>
-        </button>
+        />
       </div>
 
       {enabled && (
@@ -305,7 +304,7 @@ function Payment({ billing }: { billing: BillingStatus }) {
         )}
         {subscription && (
           <Line
-            label={subscription.cancel_at_period_end ? "Subscription ends" : "Next bill"}
+            label={subscription.cancel_at_period_end ? "Subscription ends" : billing.free ? "First bill" : "Next bill"}
             value={formatDate(subscription.current_period_end)}
           />
         )}
@@ -328,16 +327,33 @@ const INCLUDED = [
 ]
 
 /** Shown until there is a live subscription */
-function Setup({ pricing, missedLeads }: { pricing: Pricing; missedLeads: number }) {
+function Setup({ billing }: { billing: BillingStatus }) {
+  const { pricing, free, missed_leads_count: missedLeads } = billing
   const { open, isOpening, error } = useStripeRedirect()
   return (
     <div className="space-y-6">
-      <PageHeader title="Billing" description="Your QR codes work now. Subscribe to turn on full tracking." />
+      <PageHeader
+        title="Billing"
+        description={
+          free
+            ? "Everything is on and free right now."
+            : "Your QR codes work now. Subscribe to turn on full tracking."
+        }
+      />
+      <div className="max-w-xl">
+        <FreeMonthsCard billing={billing} />
+      </div>
       <Card variant="glass" className="max-w-xl gap-5 p-5 md:p-8">
         <div>
-          <p className="text-3xl font-semibold">{describePricing(pricing)}</p>
+          {free ? (
+            <h2 className="text-xl font-semibold">Keep full tracking after your free time</h2>
+          ) : (
+            <p className="text-3xl font-semibold">{describePricing(pricing)}</p>
+          )}
           <p className="mt-1 text-white/75">
-            In AUD. Cancel any time.
+            {free
+              ? `Add a card now and pay nothing until ${formatDate(firstCharge(free.ends_at))}. Cancel any time.`
+              : "In AUD. Cancel any time."}
             {pricing.per_scan_aud > 0 &&
               " You pay once per person per code, and scan charges stop at a monthly limit you control ($5,000 to start)."}
           </p>
@@ -357,7 +373,7 @@ function Setup({ pricing, missedLeads }: { pricing: Pricing; missedLeads: number
         )}
         <Button variant="glass-solid" size="xl" className="w-full" onClick={() => open("setup")} disabled={isOpening}>
           {isOpening && <Loader2 className="animate-spin" />}
-          {isOpening ? "Opening Stripe..." : "Subscribe"}
+          {isOpening ? "Opening Stripe..." : free ? "Add a card" : "Subscribe"}
         </Button>
         {error && <p role="alert" className="text-red-300">{error}</p>}
         <p className="text-sm text-white/75">Stripe handles your card. We never see or store it.</p>

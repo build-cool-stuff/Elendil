@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe/client'
+import { getFreeUntil } from '@/lib/billing/free-months'
 import { createServerClient } from '@/lib/supabase/server'
 import { toSubscriptionRow } from '@/lib/stripe/billing'
 
@@ -128,7 +129,7 @@ export async function POST(request: NextRequest) {
 
       const { data: user } = await supabase
         .from('users')
-        .select('id')
+        .select('id, free_until')
         .eq('stripe_customer_id', customerId)
         .single()
 
@@ -145,7 +146,8 @@ export async function POST(request: NextRequest) {
             .from('users')
             .update({
               billing_active: false,
-              degraded_since: new Date().toISOString(),
+              // Free months left keep everything on until they end
+              degraded_since: getFreeUntil(user) ? null : new Date().toISOString(),
               grace_period_end: null,
             })
             .eq('stripe_customer_id', customerId)

@@ -6,6 +6,7 @@ import {
   createOrGetStripeCustomer,
   hasLiveSubscription,
 } from '@/lib/stripe/billing'
+import { getFirstChargeTime } from '@/lib/billing/free-months'
 import { getStripe } from '@/lib/stripe/client'
 import { getCheckoutLineItems } from '@/lib/stripe/pricing'
 
@@ -29,7 +30,7 @@ export async function POST() {
 
   const { data: user } = await createServerClient()
     .from('users')
-    .select('id, email')
+    .select('id, email, free_until, signup_price_id')
     .eq('id', userId)
     .single()
   if (!user) {
@@ -52,10 +53,14 @@ export async function POST() {
     const session = await getStripe().checkout.sessions.create({
       customer: customerId,
       mode: 'subscription',
-      line_items: await getCheckoutLineItems(),
+      line_items: await getCheckoutLineItems(user),
       success_url: `${appUrl}/dashboard/billing?billing=success`,
       cancel_url: `${appUrl}/dashboard/billing?billing=canceled`,
-      subscription_data: { metadata: { supabase_user_id: user.id, app: 'elendil' } },
+      subscription_data: {
+        metadata: { supabase_user_id: user.id, app: 'elendil' },
+        // Free months left: take the card now, charge when they end
+        trial_end: getFirstChargeTime(user.free_until),
+      },
     })
 
     return NextResponse.json({ url: session.url })
