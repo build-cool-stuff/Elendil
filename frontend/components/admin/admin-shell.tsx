@@ -2,7 +2,6 @@
 
 import { useClerk } from "@clerk/nextjs"
 import {
-  ArrowLeft,
   CircleDollarSign,
   CreditCard,
   LayoutDashboard,
@@ -14,6 +13,7 @@ import {
   Users,
 } from "lucide-react"
 import { AppShell, type NavItem } from "@/components/app-shell"
+import { ModeSwitch } from "@/components/admin/mode-switch"
 
 const main: NavItem[] = [
   { icon: LayoutDashboard, label: "Overview", href: "/admin", exact: true },
@@ -36,9 +36,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           Admin
         </span>
       }
+      modeSwitch={<ModeSwitch current="admin" />}
       main={main}
       secondary={[
-        { icon: ArrowLeft, label: "My dashboard", href: "/dashboard?from=user" },
         { icon: LogOut, label: "Log out", onSelect: () => signOut({ redirectUrl: "/" }) },
       ]}
     >

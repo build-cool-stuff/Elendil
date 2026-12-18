@@ -71,15 +71,15 @@ QR scan → GET /go/[slug] (Edge, <50ms)
 - Stripe billing: `frontend/lib/stripe/` (client.ts, billing.ts, billing-check.ts)
 - Supabase clients: `frontend/lib/supabase/` (client.ts=browser+Clerk JWT, server.ts=secret key, ensure-user.ts=sync, types.ts)
 - QR service: `frontend/lib/services/qr-code.service.ts`
-- Auth middleware: `frontend/middleware.ts` (also handles admin→/admin redirect + /dashboard→/dashboard/qr-codes redirect)
+- Auth middleware: `frontend/middleware.ts` (login check only)
 - Admin panel: `frontend/app/admin/` (dashboard, users, pricing, billing, tickets, tasks, notes)
 - Admin API: `frontend/app/api/admin/` (stats, users, pricing, tickets, tasks, notes)
-- Admin auth: `frontend/lib/admin/auth.ts` (requireAdmin + checkAdminApi guards)
+- Admin auth: `frontend/lib/admin/auth.ts` (one hardcoded Google account; requireAdmin + checkAdminApi guards). The admin gets a User/Admin switch (`mode-switch.tsx`); its cookie only picks the landing page
 - Admin shell: `frontend/components/admin/admin-shell.tsx` (sidebar + layout)
 
 ## Dashboard Routing
 The dashboard uses Next.js App Router nested routes with a shared `layout.tsx`. Every tab has a unique slug:
-- `/dashboard` — Redirects to `/dashboard/qr-codes` (server-side `redirect()`)
+- `/dashboard` — Redirects to `/dashboard/qr-codes`, or `/admin` for the admin in admin mode
 - `/dashboard/qr-codes` — QR Code Generator
 - `/dashboard/analytics` — Scans by day, hour, device, suburb and campaign
 - `/dashboard/map` — Scan map (Leaflet + OpenStreetMap)
@@ -222,8 +222,6 @@ NEXT_PUBLIC_APP_URL
 STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET
 STRIPE_PRICE_ID, STRIPE_METER_EVENT_NAME
 CRON_SECRET, INTERNAL_API_KEY
-ADMIN_USER_ID (Clerk user ID for admin access)
-NEXT_PUBLIC_ADMIN_USER_ID (same value, client-side admin UI toggle)
 ```
 
 ## What's Built

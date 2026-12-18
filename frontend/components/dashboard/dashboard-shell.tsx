@@ -1,6 +1,6 @@
 "use client"
 
-import { useClerk, useUser } from "@clerk/nextjs"
+import { useClerk } from "@clerk/nextjs"
 import {
   BarChart3,
   CreditCard,
@@ -9,9 +9,9 @@ import {
   MapPin,
   QrCode,
   Settings,
-  Shield,
 } from "lucide-react"
 import { AppShell, type NavItem } from "@/components/app-shell"
+import { ModeSwitch } from "@/components/admin/mode-switch"
 import { BillingWarnings } from "@/components/dashboard/billing-warnings"
 
 const main: NavItem[] = [
@@ -21,15 +21,18 @@ const main: NavItem[] = [
   { icon: CreditCard, label: "Billing", href: "/dashboard/billing" },
 ]
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+export function DashboardShell({
+  isAdmin,
+  children,
+}: {
+  isAdmin: boolean
+  children: React.ReactNode
+}) {
   const { signOut } = useClerk()
-  const { user } = useUser()
-  const isAdmin = !!user && user.id === process.env.NEXT_PUBLIC_ADMIN_USER_ID
 
   const secondary: NavItem[] = [
     { icon: Settings, label: "Settings", href: "/dashboard/settings" },
     { icon: HelpCircle, label: "Support", href: "/dashboard/support" },
-    ...(isAdmin ? [{ icon: Shield, label: "Admin", href: "/admin" }] : []),
     { icon: LogOut, label: "Log out", onSelect: () => signOut({ redirectUrl: "/" }) },
   ]
 
@@ -42,6 +45,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           Elendil
         </span>
       }
+      modeSwitch={isAdmin && <ModeSwitch current="user" />}
       main={main}
       secondary={secondary}
       banner={<BillingWarnings />}

@@ -18,6 +18,8 @@ export interface NavItem {
 
 interface AppShellProps {
   brand: ReactNode
+  /** Sits under the logo on desktop and beside it on phones */
+  modeSwitch?: ReactNode
   /** Everyday pages. The first four sit in the bottom bar on phones. */
   main: NavItem[]
   /** Less used pages. On phones they sit behind "More". */
@@ -33,7 +35,7 @@ const TAB_COUNT = 4
  * Only these bars are glass. Page content sits on solid cards (see .app-surface
  * in globals.css) so text stays easy to read.
  */
-export function AppShell({ brand, main, secondary, banner, children }: AppShellProps) {
+export function AppShell({ brand, modeSwitch, main, secondary, banner, children }: AppShellProps) {
   const pathname = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
 
@@ -56,6 +58,7 @@ export function AppShell({ brand, main, secondary, banner, children }: AppShellP
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 p-4 md:block">
         <div className="app-bar flex h-full flex-col overflow-y-auto rounded-2xl border p-3">
           <div className="px-3 pb-5 pt-3">{brand}</div>
+          {modeSwitch && <div className="pb-4">{modeSwitch}</div>}
           <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
             {main.map((item) => (
               <NavRow key={item.label} item={item} active={isActive(item)} />
@@ -69,8 +72,9 @@ export function AppShell({ brand, main, secondary, banner, children }: AppShellP
         </div>
       </aside>
 
-      <header className="app-bar sticky top-0 z-30 flex h-14 items-center border-b px-4 md:hidden">
+      <header className="app-bar sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 md:hidden">
         {brand}
+        {modeSwitch}
       </header>
 
       <main

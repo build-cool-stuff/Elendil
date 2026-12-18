@@ -1,34 +1,37 @@
-import { auth } from '@clerk/nextjs/server'
+import { cache } from 'react'
+import { currentUser, type User } from '@clerk/nextjs/server'
 import { redirect } from 'next/navigation'
 
-/**
- * Check if the given Clerk user ID matches the admin.
- * Uses ADMIN_USER_ID environment variable.
- */
-export function isAdmin(clerkId: string | null): boolean {
-  const adminId = process.env.ADMIN_USER_ID
-  if (!adminId || !clerkId) return false
-  return clerkId === adminId
-}
+/** The one admin. Must sign in with this Google account. */
+const ADMIN_GOOGLE_EMAIL = 'toanandvarghese@gmail.com'
 
 /**
- * Server-side guard for admin pages.
- * Redirects to /dashboard if not admin.
+ * True when a verified Google login with the admin email is linked to the user.
+ * A typed-in email address alone is not enough.
  */
+export function isAdminUser(user: Pick<User, 'externalAccounts'> | null): boolean {
+  return !!user?.externalAccounts.some(
+    (account) =>
+      (account.provider === 'oauth_google' || account.provider === 'google') &&
+      account.verification?.status === 'verified' &&
+      account.emailAddress.toLowerCase() === ADMIN_GOOGLE_EMAIL
+  )
+}
+
+/** Clerk ID of the signed-in admin, or null for everyone else */
+export const getAdminId = cache(async (): Promise<string | null> => {
+  const user = await currentUser()
+  return user && isAdminUser(user) ? user.id : null
+})
+
+/** Guard for admin pages. Sends everyone else to their dashboard. */
 export async function requireAdmin(): Promise<string> {
-  const { userId } = await auth()
-  if (!userId || !isAdmin(userId)) {
-    redirect('/dashboard')
-  }
-  return userId
+  const adminId = await getAdminId()
+  if (!adminId) redirect('/dashboard/qr-codes')
+  return adminId
 }
 
-/**
- * API route guard for admin endpoints.
- * Returns clerkId if admin, null otherwise.
- */
+/** Guard for admin API routes. Null means reply 403. */
 export async function checkAdminApi(): Promise<string | null> {
-  const { userId } = await auth()
-  if (!userId || !isAdmin(userId)) return null
-  return userId
+  return getAdminId()
 }
