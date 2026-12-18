@@ -11,7 +11,7 @@ const inputVariants = cva(
         default:
           "rounded-md border shadow-xs dark:bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
         glass:
-          "rounded-xl bg-white/10 placeholder:text-white/40 text-white px-4 py-3 focus:bg-white/15 focus:ring-0 transition-all duration-200",
+          "h-11 rounded-lg border border-white/25 bg-black/25 px-4 text-white placeholder:text-white/55",
         "glass-elevated":
           "rounded-xl bg-white/15 placeholder:text-white/40 text-white px-4 py-3 focus:bg-white/20 focus:ring-0 transition-all duration-200",
       },

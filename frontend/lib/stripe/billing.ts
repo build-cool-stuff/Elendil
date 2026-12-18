@@ -1,7 +1,7 @@
 import type Stripe from 'stripe'
 import { getStripe } from './client'
 import { createServerClient } from '@/lib/supabase/server'
-import { getPlanPricing } from '@/lib/billing/pricing'
+import { readSubscriptionPricing } from './pricing'
 
 const MAX_RETRIES = 5
 
@@ -38,20 +38,6 @@ export async function createOrGetStripeCustomer(userId: string, email: string): 
   return customer.id
 }
 
-/** Checkout line items for the price on offer today. */
-export function getCheckoutLineItems(): Stripe.Checkout.SessionCreateParams.LineItem[] {
-  if (getPlanPricing()) {
-    return [
-      { price: process.env.STRIPE_PLAN_PRICE_ID!.trim(), quantity: 1 },
-      // Metered, so no quantity. Its first tier must be free up to the included scans.
-      { price: process.env.STRIPE_OVERAGE_PRICE_ID!.trim() },
-    ]
-  }
-  const priceId = process.env.STRIPE_PRICE_ID?.trim()
-  if (!priceId) throw new Error('Missing STRIPE_PRICE_ID environment variable')
-  return [{ price: priceId }]
-}
-
 /** True when the customer already has a subscription that is not finished. */
 export async function hasLiveSubscription(customerId: string): Promise<boolean> {
   const { data } = await getStripe().subscriptions.list({
@@ -79,13 +65,12 @@ export async function cancelAllSubscriptions(customerId: string): Promise<void> 
 export function toSubscriptionRow(subscription: Stripe.Subscription, userId: string) {
   const iso = (seconds: number | null) => (seconds ? new Date(seconds * 1000).toISOString() : null)
   const items = subscription.items.data
-  const planItem = items.find((item) => item.price.id === process.env.STRIPE_PLAN_PRICE_ID?.trim())
 
   return {
     user_id: userId,
     stripe_subscription_id: subscription.id,
-    // Plan subscriptions hold two prices; the plan price decides how usage is priced
-    stripe_price_id: (planItem ?? items[0])?.price.id ?? null,
+    stripe_price_id: items[0]?.price.id ?? null,
+    ...readSubscriptionPricing(items),
     status: subscription.status,
     current_period_start: iso(subscription.current_period_start),
     current_period_end: iso(subscription.current_period_end),

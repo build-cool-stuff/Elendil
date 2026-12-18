@@ -91,7 +91,7 @@ export default function AdminTicketsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Support Tickets</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-white">Support Tickets</h1>
         <p className="text-white/75 text-sm mt-1">{total} total tickets</p>
       </div>
 
@@ -102,10 +102,10 @@ export default function AdminTicketsPage() {
             <button
               key={f.value}
               onClick={() => { setStatusFilter(f.value); setPage(1) }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`h-11 px-4 rounded-lg text-sm font-medium transition-colors ${
                 statusFilter === f.value
                   ? "bg-white/15 text-white"
-                  : "bg-white/5 text-white/75 hover:bg-white/10 hover:text-white/70"
+                  : "bg-white/5 text-white/75 hover:bg-white/10 hover:text-white"
               }`}
             >
               {f.label}
@@ -133,9 +133,9 @@ export default function AdminTicketsPage() {
           tickets.map((ticket) => {
             const StatusIcon = statusIcons[ticket.status] || AlertCircle
             return (
-              <Link key={ticket.id} href={`/admin/tickets/${ticket.id}`}>
+              <Link key={ticket.id} href={`/admin/tickets/${ticket.id}`} className="block">
                 <Card variant="glass" className="p-5 hover:bg-white/[0.08] transition-colors cursor-pointer">
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-1">
                         <StatusIcon className={`h-4 w-4 shrink-0 ${statusColors[ticket.status]?.split(" ")[1] || "text-white/75"}`} />
@@ -146,7 +146,7 @@ export default function AdminTicketsPage() {
                         <p className="text-white/75 text-xs">
                           {ticket.users.full_name || ticket.users.email}
                         </p>
-                        <p className="text-white/20 text-xs">
+                        <p className="text-white/60 text-xs">
                           {new Date(ticket.created_at).toLocaleDateString()}
                         </p>
                       </div>

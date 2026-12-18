@@ -138,7 +138,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
       {/* Header */}
       <div className="flex items-center gap-3">
         <Link href="/admin/tickets">
-          <Button variant="glass" size="icon-sm">
+          <Button variant="glass" size="icon-lg" aria-label="Back to tickets">
             <ArrowLeft className="h-4 w-4" />
           </Button>
         </Link>
@@ -155,12 +155,12 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
         <div className="flex flex-wrap items-center gap-4">
           <div>
             <label className="text-white/75 text-xs font-medium block mb-1.5">Status</label>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {statusOptions.map((s) => (
                 <button
                   key={s}
                   onClick={() => updateTicket("status", s)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors capitalize border ${
+                  className={`h-11 px-3 rounded-lg text-sm font-medium transition-colors capitalize border ${
                     ticket.status === s
                       ? statusColors[s]
                       : "bg-white/5 text-white/75 border-white/5 hover:bg-white/10"
@@ -173,12 +173,12 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
           </div>
           <div>
             <label className="text-white/75 text-xs font-medium block mb-1.5">Priority</label>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {priorityOptions.map((p) => (
                 <button
                   key={p}
                   onClick={() => updateTicket("priority", p)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors capitalize border ${
+                  className={`h-11 px-3 rounded-lg text-sm font-medium transition-colors capitalize border ${
                     ticket.priority === p
                       ? priorityColors[p]
                       : "bg-white/5 text-white/75 border-white/5 hover:bg-white/10"
@@ -189,7 +189,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
               ))}
             </div>
           </div>
-          <div className="ml-auto">
+          <div className="min-w-0 sm:ml-auto">
             <label className="text-white/75 text-xs font-medium block mb-1.5">Contact</label>
             <a
               href={`mailto:${ticket.users.email}`}
@@ -210,7 +210,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
           <span className="text-white/75 text-sm font-medium">
             {ticket.users.full_name || ticket.users.email}
           </span>
-          <span className="text-white/20 text-xs">
+          <span className="text-white/60 text-xs">
             {new Date(ticket.created_at).toLocaleString()}
           </span>
         </div>
@@ -234,7 +234,7 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
                 <span className="text-white/75 text-sm font-medium">
                   {reply.author_type === "admin" ? "Admin" : ticket.users.full_name || ticket.users.email}
                 </span>
-                <span className="text-white/20 text-xs">
+                <span className="text-white/60 text-xs">
                   {new Date(reply.created_at).toLocaleString()}
                 </span>
               </div>
@@ -252,12 +252,12 @@ export default function AdminTicketDetailPage({ params }: { params: Promise<{ id
           onChange={(e) => setReplyMessage(e.target.value)}
           placeholder="Type your reply..."
           rows={4}
-          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-all resize-none text-sm"
+          className="w-full px-4 py-3 min-w-0 rounded-lg border border-white/25 bg-black/25 text-white placeholder:text-white/55 resize-none text-sm"
         />
         <div className="flex justify-end mt-3">
           <Button
-            variant="glass"
-            className="h-10 px-6 bg-blue-500/20 hover:bg-blue-500/30"
+            variant="glass-solid"
+            className="h-11 shrink-0 px-6"
             onClick={sendReply}
             disabled={isSending || !replyMessage.trim()}
           >

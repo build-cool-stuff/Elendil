@@ -74,7 +74,8 @@ export interface EdgeCampaignData {
   spend_cap_amount_aud: number
   // Current subscription, used to price usage and find the period start
   period_start: string | null
-  stripe_price_id: string | null
+  flat_monthly_aud: number | null
+  per_scan_aud: number | null
 }
 
 /**
@@ -122,7 +123,8 @@ export async function lookupCampaign(
           billing_subscriptions (
             status,
             current_period_start,
-            stripe_price_id
+            flat_monthly_aud,
+            per_scan_aud
           ),
           meta_integrations (
             pixel_id,
@@ -208,7 +210,8 @@ export async function lookupCampaign(
     spend_cap_enabled: userData?.spend_cap_enabled ?? true,
     spend_cap_amount_aud: Number(userData?.spend_cap_amount_aud ?? 5000),
     period_start: subscription?.current_period_start ?? null,
-    stripe_price_id: subscription?.stripe_price_id ?? null,
+    flat_monthly_aud: subscription?.flat_monthly_aud ?? null,
+    per_scan_aud: subscription?.per_scan_aud ?? null,
   }
 }
 

@@ -5,6 +5,7 @@ import useSWR from "swr"
 import { toast } from "sonner"
 import { Card, Button, Input } from "shared-components"
 import { Mail } from "lucide-react"
+import { PageHeader } from "@/components/app-shell"
 import { SUPPORT_EMAIL } from "@/lib/contact"
 
 interface Ticket {
@@ -29,7 +30,7 @@ const STATUS_LABEL: Record<Ticket["status"], string> = {
 }
 
 const textareaClass =
-  "w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/70 focus:outline-none focus:ring-2 focus:ring-white/40"
+  "w-full rounded-lg border border-white/25 bg-black/25 px-4 py-3 text-sm text-white placeholder:text-white/55"
 
 const fetcher = async (url: string): Promise<Ticket[]> => {
   const res = await fetch(url)
@@ -75,12 +76,11 @@ export function SupportPanel() {
 
   return (
     <div className="space-y-6">
+      <PageHeader
+        title="Talk directly to the founder"
+        description="Ask a question, report a problem or request a feature. Your message goes straight to the person building Elendil."
+      />
       <Card variant="glass" className="p-4 md:p-6">
-        <h2 className="text-2xl font-bold text-white mb-2">Talk directly to the founder</h2>
-        <p className="text-white/80 max-w-xl mb-6">
-          Ask a question, report a problem or request a feature. Your message goes straight to the person
-          building Elendil.
-        </p>
         <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
           <div>
             <label htmlFor="ticket-subject" className="block text-sm font-medium text-white mb-2">

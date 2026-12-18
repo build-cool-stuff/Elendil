@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { Card, Button, Input, Badge } from "shared-components"
 import { Plus, Download, Copy, ExternalLink, Trash2, QrCode, Eye, Pause, Play, Archive, Filter, Pencil } from "lucide-react"
+import { PageHeader } from "@/components/app-shell"
 import type { CampaignStatus } from "@/lib/supabase/types"
 import type { CampaignWithStats } from "@/hooks/use-campaigns"
 import type { KeyedMutator } from "swr"
@@ -22,6 +23,8 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
   const [selectedCampaign, setSelectedCampaign] = useState<CampaignWithStats | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+
+  const previewRef = useRef<HTMLDivElement>(null)
 
   // Form state
   const [formData, setFormData] = useState({
@@ -55,7 +58,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
         setSelectedCampaign(data.campaign)
       } else {
         // Handle error response - might be empty or invalid JSON
-        let errorMessage = "Failed to create campaign"
+        let errorMessage = "Could not create the QR code. Please try again."
         try {
           const errorBody = await response.text()
           if (errorBody) {
@@ -69,8 +72,8 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
         toast.error(errorMessage)
       }
     } catch (error) {
-      console.error("Failed to create campaign:", error)
-      toast.error("Failed to create campaign")
+      console.error("Could not create the QR code. Please try again.:", error)
+      toast.error("Could not create the QR code. Please try again.")
     } finally {
       setIsCreating(false)
     }
@@ -126,7 +129,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
   }
 
   async function archiveCampaign(campaignId: string) {
-    if (!confirm("Archive this campaign? Printed codes will stop working until you restore it.")) return
+    if (!confirm("Archive this QR code? Printed codes will stop working until you restore it.")) return
 
     try {
       const response = await fetch(`/api/campaigns/${campaignId}`, {
@@ -153,7 +156,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
   }
 
   async function permanentDeleteCampaign(campaignId: string) {
-    if (!confirm("Delete this campaign and all its scan history? Printed codes will stop working for good. This cannot be undone.")) return
+    if (!confirm("Delete this QR code and all its scan history? Printed codes will stop working for good. This cannot be undone.")) return
 
     try {
       const response = await fetch(`/api/campaigns/${campaignId}`, {
@@ -168,11 +171,11 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
       } else {
         const data = await response.json().catch(() => ({}))
         console.error("Delete failed:", response.status, data)
-        toast.error(data.error || "Failed to delete campaign")
+        toast.error(data.error || "Could not delete it. Please try again.")
       }
     } catch (error) {
-      console.error("Failed to delete campaign:", error)
-      toast.error("Failed to delete campaign")
+      console.error("Could not delete it. Please try again.:", error)
+      toast.error("Could not delete it. Please try again.")
     }
   }
 
@@ -213,6 +216,14 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
     return `${baseUrl}/go/${code}`
   }
 
+  // On phones the preview sits under the list, so bring it into view
+  const selectCampaign = (campaign: CampaignWithStats) => {
+    setSelectedCampaign(campaign)
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+    }
+  }
+
   const getStatusColor = (status: CampaignStatus) => {
     switch (status) {
       case "active": return "bg-green-500/30 text-green-200"
@@ -223,36 +234,32 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <Card variant="glass" className="p-4 md:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-2xl md:text-3xl font-bold text-white">QR Code Campaigns</h2>
-            <p className="text-white/75 text-sm md:text-base">Create and manage trackable QR codes for your physical ads</p>
-          </div>
-          <Button
-            variant="glass-solid"
-            onClick={() => setShowCreateForm(!showCreateForm)}
-            className="w-full sm:w-auto"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            New Campaign
-          </Button>
-        </div>
-      </Card>
+      <PageHeader title="QR codes" description="Make a code for each sign, flyer or letterbox drop.">
+        <Button
+          variant="glass-solid"
+          size="xl"
+          aria-expanded={showCreateForm}
+          onClick={() => setShowCreateForm(!showCreateForm)}
+          className="w-full sm:w-auto"
+        >
+          <Plus aria-hidden />
+          New QR code
+        </Button>
+      </PageHeader>
 
       {/* Create Form */}
       {showCreateForm && (
         <Card variant="glass" className="p-4 md:p-6">
-          <h3 className="text-xl font-semibold text-white mb-4">Create New Campaign</h3>
+          <h3 className="text-xl font-semibold text-white mb-4">New QR code</h3>
           <form onSubmit={createCampaign} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-white/80 mb-2">
-                  Campaign Name *
+                <label htmlFor="new-name" className="block text-sm font-medium text-white/80 mb-2">
+                  Name
                 </label>
                 <Input
                   variant="glass"
+                  id="new-name"
                   placeholder="e.g., 12 Smith St signboard"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -260,11 +267,12 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-white/80 mb-2">
-                  Destination URL *
+                <label htmlFor="new-url" className="block text-sm font-medium text-white/80 mb-2">
+                  Link to open when scanned
                 </label>
                 <Input
                   variant="glass"
+                  id="new-url"
                   type="url"
                   placeholder="https://your-agency.com.au/listing"
                   value={formData.destination_url}
@@ -274,25 +282,27 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-white/80 mb-2">
-                Description (optional)
+              <label htmlFor="new-notes" className="block text-sm font-medium text-white/80 mb-2">
+                Notes (optional)
               </label>
               <Input
                 variant="glass"
-                placeholder="Brief description of this campaign"
+                id="new-notes"
+                  placeholder="Where you put it, or how many you printed"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-white/80 mb-2">
-                Cookie Duration (Attribution Window)
-              </label>
-              <div className="flex gap-3">
+              <p id="remember-label" className="mb-2 text-sm font-medium text-white/80">
+                Remember each visitor for
+              </p>
+              <div className="flex gap-3" role="group" aria-labelledby="remember-label">
                 {[30, 60, 90].map((days) => (
                   <Button
                     key={days}
                     type="button"
+                    aria-pressed={formData.cookie_duration_days === days}
                     variant={formData.cookie_duration_days === days ? "glass-active" : "glass"}
                     onClick={() => setFormData({ ...formData, cookie_duration_days: days as 30 | 60 | 90 })}
                   >
@@ -301,7 +311,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                 ))}
               </div>
               <p className="text-xs text-white/75 mt-2">
-                How long to track visitors after they scan the QR code
+                Someone who scans again in this time counts as the same person, so you pay for them once.
               </p>
             </div>
             <div className="flex justify-end gap-3 pt-4">
@@ -317,7 +327,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                 variant="glass-solid"
                 disabled={isCreating}
               >
-                {isCreating ? "Creating..." : "Create Campaign"}
+                {isCreating ? "Creating..." : "Create QR code"}
               </Button>
             </div>
           </form>
@@ -328,17 +338,18 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
         {/* Campaign List */}
         <Card variant="glass" className="p-4 md:p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg md:text-xl font-semibold text-white">Your Campaigns</h3>
+            <h3 className="text-lg md:text-xl font-semibold text-white">Your codes</h3>
             <div className="relative flex items-center">
               <div className="absolute left-3 pointer-events-none">
                 <Filter className="h-4 w-4 text-white/75" />
               </div>
               <select
+                aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
                 className="appearance-none bg-white/10 border border-white/20 rounded-xl pl-9 pr-8 py-2 text-sm text-white font-medium shadow-lg shadow-black/10 hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white/30 focus:border-white/30 cursor-pointer transition-all duration-200"
               >
-                <option value="all" className="bg-zinc-900 text-white">All Campaigns</option>
+                <option value="all" className="bg-zinc-900 text-white">All</option>
                 <option value="active" className="bg-zinc-900 text-white">Active</option>
                 <option value="paused" className="bg-zinc-900 text-white">Paused</option>
                 <option value="archived" className="bg-zinc-900 text-white">Archived</option>
@@ -376,22 +387,22 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
               <QrCode className="w-12 h-12 text-white/75 mx-auto mb-3" />
               {campaigns.length === 0 ? (
                 <>
-                  <p className="text-white/75">No campaigns yet</p>
-                  <p className="text-white/75 text-sm">Create your first QR code campaign above</p>
+                  <p className="text-white/75">No QR codes yet</p>
+                  <p className="text-white/75 text-sm">Press New QR code to make your first one</p>
                 </>
               ) : (
                 <>
-                  <p className="text-white/75">No {statusFilter} campaigns</p>
+                  <p className="text-white/75">No {statusFilter} codes</p>
                   <p className="text-white/75 text-sm">Try changing the filter above</p>
                 </>
               )}
             </div>
           ) : (
-            <div className="space-y-3 max-h-[500px] overflow-y-auto">
+            <div className="space-y-3 lg:max-h-[640px] lg:overflow-y-auto">
               {filteredCampaigns.map((campaign) => (
                 <div
                   key={campaign.id}
-                  onClick={() => setSelectedCampaign(campaign)}
+                  onClick={() => selectCampaign(campaign)}
                   className={`p-3 md:p-4 rounded-xl cursor-pointer transition-all duration-200 ${
                     selectedCampaign?.id === campaign.id
                       ? "bg-white/15"
@@ -401,7 +412,16 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="font-medium text-white truncate max-w-[200px] md:max-w-none">{campaign.name}</h4>
+                        <h4 className="min-w-0 font-medium text-white">
+                          {/* Clicks bubble to the row. The button makes it work from a keyboard. */}
+                          <button
+                            type="button"
+                            aria-pressed={selectedCampaign?.id === campaign.id}
+                            className="max-w-full rounded text-left [overflow-wrap:anywhere]"
+                          >
+                            {campaign.name}
+                          </button>
+                        </h4>
                         <Badge className={getStatusColor(campaign.status)}>
                           {campaign.status}
                         </Badge>
@@ -425,6 +445,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                             updateCampaignStatus(campaign.id, "paused")
                           }}
                           title="Pause"
+                          aria-label={`Pause ${campaign.name}`}
                         >
                           <Pause className="h-4 w-4 md:h-5 md:w-5" />
                         </Button>
@@ -437,6 +458,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                             updateCampaignStatus(campaign.id, "active")
                           }}
                           title="Activate"
+                          aria-label={`Activate ${campaign.name}`}
                         >
                           <Play className="h-4 w-4 md:h-5 md:w-5" />
                         </Button>
@@ -449,35 +471,11 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                             updateCampaignStatus(campaign.id, "active")
                           }}
                           title="Restore"
+                          aria-label={`Restore ${campaign.name}`}
                         >
                           <Play className="h-4 w-4 md:h-5 md:w-5" />
                         </Button>
                       ) : null}
-                      {campaign.status !== "archived" && (
-                        <Button
-                          size="icon"
-                          variant="glass"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            archiveCampaign(campaign.id)
-                          }}
-                          title="Archive"
-                        >
-                          <Archive className="h-4 w-4 md:h-5 md:w-5" />
-                        </Button>
-                      )}
-                      <Button
-                        size="icon"
-                        variant="glass"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          permanentDeleteCampaign(campaign.id)
-                        }}
-                        title="Delete permanently"
-                        className="hover:bg-red-500/20"
-                      >
-                        <Trash2 className="h-4 w-4 md:h-5 md:w-5" />
-                      </Button>
                     </div>
                   </div>
                 </div>
@@ -486,9 +484,11 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
           )}
         </Card>
 
-        {/* QR Code Preview */}
-        <Card variant="glass" className="p-4 md:p-6">
-          <h3 className="text-lg md:text-xl font-semibold text-white mb-4">QR Code Preview</h3>
+        {/* Selected code */}
+        <Card ref={previewRef} variant="glass" className="scroll-mt-20 p-4 md:p-6 lg:self-start">
+          <h3 className="mb-4 text-lg font-semibold text-white md:text-xl">
+            {selectedCampaign?.name ?? "Preview"}
+          </h3>
 
           {selectedCampaign ? (
             <div className="space-y-4">
@@ -509,10 +509,11 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
               {/* Campaign Info */}
               <div className="space-y-3">
                 <div>
-                  <label className="text-sm text-white/75">Tracking URL</label>
+                  <label htmlFor="scan-link" className="text-sm text-white/75">Link inside the code</label>
                   <div className="flex items-center gap-2 mt-1">
                     <Input
                       variant="glass"
+                      id="scan-link"
                       readOnly
                       value={getTrackingUrl(selectedCampaign)}
                       className="text-sm min-w-0"
@@ -521,6 +522,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                       size="icon"
                       variant="glass"
                       className="shrink-0"
+                      aria-label={copiedId === "url" ? "Copied" : "Copy link"}
                       onClick={() => copyToClipboard(
                         getTrackingUrl(selectedCampaign),
                         "url"
@@ -532,6 +534,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                       size="icon"
                       variant="glass"
                       className="shrink-0"
+                      aria-label="Open link in a new tab"
                       onClick={() => window.open(getTrackingUrl(selectedCampaign), "_blank")}
                     >
                       <ExternalLink className="h-4 w-4" />
@@ -541,7 +544,7 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   <div className="bg-white/10 rounded-xl p-3 md:p-4">
-                    <p className="text-white/75">Attribution Window</p>
+                    <p className="text-white/75">Remembers visitors for</p>
                     <p className="text-white font-medium">{selectedCampaign.cookie_duration_days} days</p>
                   </div>
                   <div className="bg-white/10 rounded-xl p-3 md:p-4">
@@ -575,13 +578,28 @@ export function QRCodeGenerator({ campaigns, isLoading, mutate }: QRCodeGenerato
                     Download SVG (print)
                   </Button>
                 </div>
+                <div className="flex gap-3 border-t border-white/10 pt-4">
+                  {selectedCampaign.status !== "archived" && (
+                    <Button variant="glass" className="flex-1" onClick={() => archiveCampaign(selectedCampaign.id)}>
+                      <Archive aria-hidden />
+                      Archive
+                    </Button>
+                  )}
+                  <Button
+                    variant="glass"
+                    className="flex-1 text-red-200 hover:bg-red-500/20"
+                    onClick={() => permanentDeleteCampaign(selectedCampaign.id)}
+                  >
+                    <Trash2 aria-hidden />
+                    Delete
+                  </Button>
+                </div>
               </div>
             </div>
           ) : (
             <div className="text-center py-12">
               <Eye className="w-12 h-12 text-white/75 mx-auto mb-3" />
-              <p className="text-white/75">Select a campaign to preview</p>
-              <p className="text-white/75 text-sm">Click on any campaign from the list</p>
+              <p className="text-white/75">Pick a code to see it</p>
             </div>
           )}
         </Card>
@@ -607,7 +625,7 @@ function EditCampaignForm({
     return (
       <div className="flex items-center justify-between gap-3 bg-white/10 rounded-xl p-3 md:p-4 text-sm">
         <div className="min-w-0">
-          <p className="text-white/75">Destination</p>
+          <p className="text-white/75">Opens</p>
           <p className="text-white font-medium truncate">{campaign.destination_url}</p>
         </div>
         <Button
@@ -642,7 +660,7 @@ function EditCampaignForm({
         <Input id="edit-name" variant="glass" value={name} onChange={(e) => setName(e.target.value)} maxLength={255} required />
       </div>
       <div>
-        <label htmlFor="edit-url" className="block text-sm text-white/80 mb-1">Destination URL</label>
+        <label htmlFor="edit-url" className="block text-sm text-white/80 mb-1">Link to open when scanned</label>
         <Input id="edit-url" variant="glass" type="url" value={url} onChange={(e) => setUrl(e.target.value)} required />
       </div>
       <div className="flex justify-end gap-3">

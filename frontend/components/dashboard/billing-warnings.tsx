@@ -38,14 +38,14 @@ export function BillingWarnings() {
             <AlertTriangle className="h-4 w-4 text-red-400" />
           </div>
           <p className="text-red-300 text-sm flex-1">
-            Premium tracking is disabled.
+            Ad tracking and suburb data are off.
             {data.missed_leads_count > 0 && (
-              <span className="font-semibold"> {data.missed_leads_count} lead{data.missed_leads_count !== 1 ? "s" : ""} missed.</span>
+              <span className="font-semibold"> {data.missed_leads_count} scan{data.missed_leads_count !== 1 ? "s" : ""} without them.</span>
             )}
           </p>
           <Button
-            variant="glass"
-            className="h-8 px-3 bg-red-500/20 hover:bg-red-500/30 text-xs shrink-0"
+            variant="glass-solid"
+            className="shrink-0"
             onClick={async () => {
               // A canceled subscription cannot be revived in the portal, only bought again
               const endpoint = data.subscription ? "portal" : "setup"
@@ -86,14 +86,14 @@ export function BillingWarnings() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-red-300 font-medium text-sm">
-              Payment failed — {hoursLeft != null
+              Payment failed: {hoursLeft != null
                 ? (hoursLeft > 1 ? `${Math.ceil(hoursLeft)} hours` : "less than 1 hour")
-                : "soon"} until premium features are disabled
+                : "soon"} until ad tracking turns off
             </p>
           </div>
           <Button
-            variant="glass"
-            className="h-8 px-3 bg-red-500/20 hover:bg-red-500/30 text-xs shrink-0"
+            variant="glass-solid"
+            className="shrink-0"
             onClick={async () => {
               const res = await fetch("/api/billing/portal", { method: "POST" })
               if (res.ok) {
@@ -134,12 +134,13 @@ export function BillingWarnings() {
         </div>
         <p className={`${c.text} text-sm flex-1`}>
           {daysUntilEnd <= 1
-            ? "Your invoice is due tomorrow. Ensure your payment method is up to date."
-            : `Your billing period ends in ${daysUntilEnd} days. Your card will be charged for this period's usage.`}
+            ? "Your next bill is due tomorrow. Check that your card is up to date."
+            : `Your next bill is in ${daysUntilEnd} days.`}
         </p>
         <button
           onClick={() => dismiss(activeThreshold)}
-          className="w-6 h-6 flex items-center justify-center rounded-md hover:bg-white/10 shrink-0"
+          aria-label="Dismiss"
+          className="-m-2 h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/10 shrink-0"
         >
           <X className="h-3.5 w-3.5 text-white/75" />
         </button>

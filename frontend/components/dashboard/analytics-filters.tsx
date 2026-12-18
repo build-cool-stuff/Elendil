@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Card, Button } from "shared-components"
+import { PageHeader } from "@/components/app-shell"
 import { useCampaigns } from "@/hooks/use-campaigns"
 import { useAnalytics } from "@/hooks/use-analytics"
 
@@ -31,25 +32,20 @@ export function AnalyticsHeader({
   const { campaigns } = useCampaigns()
 
   return (
-    <Card variant="glass" className="p-4 md:p-6">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div>
-          <h2 className="text-2xl md:text-3xl font-bold text-white">{title}</h2>
-          <p className="text-white/80 text-sm md:text-base">{subtitle}</p>
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <PageHeader title={title} description={subtitle}>
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <select
-            aria-label="Campaign"
+            aria-label="QR code"
             value={filters.campaignId}
             onChange={(e) => filters.setCampaignId(e.target.value)}
-            className="h-10 max-w-full sm:max-w-56 truncate rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-white/40"
+            className="h-9 max-w-full truncate rounded-lg border border-white/25 bg-black/25 px-3 text-sm text-white xl:max-w-56"
           >
-            <option value="" className="bg-zinc-900">All campaigns</option>
+            <option value="" className="bg-zinc-900">All QR codes</option>
             {campaigns.map((c) => (
               <option key={c.id} value={c.id} className="bg-zinc-900">{c.name}</option>
             ))}
           </select>
-          <div className="flex gap-1.5" role="group" aria-label="Date range">
+          <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Date range">
             {RANGES.map((range) => (
               <Button
                 key={range.days}
@@ -57,15 +53,14 @@ export function AnalyticsHeader({
                 variant={filters.days === range.days ? "glass-active" : "glass"}
                 aria-pressed={filters.days === range.days}
                 onClick={() => filters.setDays(range.days)}
-                className="px-3"
+                className="px-2 sm:px-3"
               >
                 {range.label}
               </Button>
             ))}
           </div>
         </div>
-      </div>
-    </Card>
+    </PageHeader>
   )
 }
 

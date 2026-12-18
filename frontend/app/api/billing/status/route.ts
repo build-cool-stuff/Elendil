@@ -4,7 +4,8 @@ import { createServerClient } from '@/lib/supabase/server'
 import { ensureUserExists } from '@/lib/supabase/ensure-user'
 import { getStripe } from '@/lib/stripe/client'
 import { retryUsageEvents, toSubscriptionRow } from '@/lib/stripe/billing'
-import { calculateSpend, getOfferedPricing, getSubscriptionPricing } from '@/lib/billing/pricing'
+import { calculateScanSpend, calculateSpend, getSubscriptionPricing } from '@/lib/billing/pricing'
+import { getOfferedPricing } from '@/lib/stripe/pricing'
 
 export const maxDuration = 30
 
@@ -143,8 +144,10 @@ export async function GET() {
 
   const currentScanCount = usageCount || 0
   const pricing = subscription
-    ? getSubscriptionPricing(subscription.stripe_price_id)
-    : getOfferedPricing()
+    ? getSubscriptionPricing(subscription)
+    : await getOfferedPricing()
+  // The limit covers scan charges only. The flat price is fixed, so it cannot run over.
+  const scanSpendAud = subscription ? calculateScanSpend(pricing, currentScanCount) : 0
   const accruedSpendAud = subscription ? calculateSpend(pricing, currentScanCount) : 0
 
   // Get upcoming invoice preview if customer exists
@@ -189,10 +192,10 @@ export async function GET() {
 
   // Degraded if:
   // - billing inactive (and not in grace period), OR
-  // - spend cap enabled AND accrued spend >= user's cap amount
+  // - spend cap enabled AND scan charges >= user's cap amount
   const degraded =
     (!user.billing_active && !inGrace) ||
-    (spendCapEnabled && accruedSpendAud >= spendCapAud)
+    (spendCapEnabled && scanSpendAud >= spendCapAud)
 
   // The daily cron is slow, so also retry this user's queued events here
   if (user.stripe_customer_id) {
@@ -219,6 +222,7 @@ export async function GET() {
     usage: {
       scan_count: currentScanCount,
       accrued_spend_aud: accruedSpendAud,
+      scan_spend_aud: scanSpendAud,
       spend_cap_aud: spendCapAud,
       spend_cap_enabled: spendCapEnabled,
     },

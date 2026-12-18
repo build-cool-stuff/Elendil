@@ -104,6 +104,7 @@ export default function AdminTasksPage() {
   }
 
   const deleteTask = async (id: string) => {
+    if (!confirm("Delete this task?")) return
     try {
       await fetch(`/api/admin/tasks/${id}`, { method: "DELETE" })
       setTasks((prev) => prev.filter((t) => t.id !== id))
@@ -128,14 +129,14 @@ export default function AdminTasksPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Dev Tasks</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-white">Tasks</h1>
           <p className="text-white/75 text-sm mt-1">
             {todoCount} to do, {inProgressCount} in progress, {doneCount} done
           </p>
         </div>
         <Button
-          variant="glass"
-          className="h-10 px-4 bg-blue-500/20 hover:bg-blue-500/30"
+          variant="glass-solid"
+          className="h-11 shrink-0 px-4"
           onClick={() => setShowForm(!showForm)}
         >
           <Plus className="h-4 w-4 mr-2" />
@@ -152,15 +153,17 @@ export default function AdminTasksPage() {
               type="text"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
+              aria-label="Task title"
               placeholder="Task title"
-              className="w-full h-11 px-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-all text-sm"
+              className="w-full h-11 px-4 min-w-0 rounded-lg border border-white/25 bg-black/25 text-white placeholder:text-white/55 text-sm"
             />
             <textarea
               value={newDescription}
               onChange={(e) => setNewDescription(e.target.value)}
+              aria-label="Description"
               placeholder="Description (optional)"
               rows={3}
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-all resize-none text-sm"
+              className="w-full px-4 py-3 min-w-0 rounded-lg border border-white/25 bg-black/25 text-white placeholder:text-white/55 resize-none text-sm"
             />
             <div className="flex flex-wrap gap-4">
               <div>
@@ -170,7 +173,7 @@ export default function AdminTasksPage() {
                     <button
                       key={p}
                       onClick={() => setNewPriority(p)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors capitalize ${
+                      className={`h-11 px-3 rounded-lg text-sm font-medium transition-colors capitalize ${
                         newPriority === p ? priorityBadge[p] : "bg-white/5 text-white/75 hover:bg-white/10"
                       }`}
                     >
@@ -180,19 +183,20 @@ export default function AdminTasksPage() {
                 </div>
               </div>
               <div>
-                <label className="text-white/75 text-xs font-medium block mb-1.5">Due Date</label>
+                <label htmlFor="task-due" className="text-white/75 text-xs font-medium block mb-1.5">Due date</label>
                 <input
+                  id="task-due"
                   type="date"
                   value={newDueDate}
                   onChange={(e) => setNewDueDate(e.target.value)}
-                  className="h-8 px-3 bg-white/5 border border-white/10 rounded-lg text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/50 [color-scheme:dark]"
+                  className="h-11 px-3 min-w-0 rounded-lg border border-white/25 bg-black/25 text-white placeholder:text-white/55 text-xs [color-scheme:dark]"
                 />
               </div>
             </div>
             <div className="flex gap-2">
               <Button
-                variant="glass"
-                className="h-10 px-6 bg-blue-500/20 hover:bg-blue-500/30"
+                variant="glass-solid"
+                className="h-11 shrink-0 px-6"
                 onClick={createTask}
                 disabled={isCreating || !newTitle.trim()}
               >
@@ -208,7 +212,7 @@ export default function AdminTasksPage() {
 
       {/* Filter tabs */}
       <Card variant="glass" className="p-3">
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {[
             { value: "all", label: `All (${tasks.length})` },
             { value: "todo", label: `To Do (${todoCount})` },
@@ -218,7 +222,7 @@ export default function AdminTasksPage() {
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              className={`h-11 px-3 rounded-lg text-sm font-medium transition-colors ${
                 filter === f.value
                   ? "bg-white/15 text-white"
                   : "text-white/75 hover:text-white/60 hover:bg-white/5"
@@ -251,7 +255,8 @@ export default function AdminTasksPage() {
                 <div className="flex items-start gap-3">
                   <button
                     onClick={() => updateTask(task.id, { status: cycleStatus(task.status) })}
-                    className={`mt-0.5 shrink-0 ${config.color} hover:text-white transition-colors`}
+                    aria-label={`${task.title}: ${config.label}. Change status`}
+                    className={`-m-3 flex h-11 w-11 shrink-0 items-center justify-center ${config.color} hover:text-white transition-colors`}
                     title={`Click to change status (currently: ${config.label})`}
                   >
                     <StatusIcon className="h-5 w-5" />
@@ -277,7 +282,8 @@ export default function AdminTasksPage() {
                   </div>
                   <button
                     onClick={() => deleteTask(task.id)}
-                    className="text-white/10 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 shrink-0"
+                    aria-label={`Delete ${task.title}`}
+                    className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center text-white/60 transition-colors hover:text-red-400"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -6,13 +6,13 @@
  *
  * Degraded when:
  * - billing is inactive and the 24h payment grace period is over, or
- * - the spend cap is on and this period's spend has reached it.
+ * - the spend cap is on and this period's scan charges have reached it.
  *
  * Fail-open: if usage cannot be counted, premium features stay on.
  */
 
 import { createEdgeClient, type EdgeCampaignData } from '@/lib/edge/supabase-edge'
-import { calculateSpend, getSubscriptionPricing } from '@/lib/billing/pricing'
+import { calculateScanSpend, getSubscriptionPricing } from '@/lib/billing/pricing'
 
 export function isInGracePeriod(campaign: Pick<EdgeCampaignData, 'grace_period_end'>): boolean {
   return !!campaign.grace_period_end && new Date(campaign.grace_period_end) > new Date()
@@ -40,6 +40,6 @@ export async function isPremiumActive(campaign: EdgeCampaignData): Promise<boole
     return true
   }
 
-  const spend = calculateSpend(getSubscriptionPricing(campaign.stripe_price_id), count ?? 0)
+  const spend = calculateScanSpend(getSubscriptionPricing(campaign), count ?? 0)
   return spend < campaign.spend_cap_amount_aud
 }

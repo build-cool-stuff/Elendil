@@ -4,10 +4,10 @@ import { createServerClient } from '@/lib/supabase/server'
 import { ensureUserExists } from '@/lib/supabase/ensure-user'
 import {
   createOrGetStripeCustomer,
-  getCheckoutLineItems,
   hasLiveSubscription,
 } from '@/lib/stripe/billing'
 import { getStripe } from '@/lib/stripe/client'
+import { getCheckoutLineItems } from '@/lib/stripe/pricing'
 
 // Cold start + several Stripe calls
 export const maxDuration = 30
@@ -44,7 +44,7 @@ export async function POST() {
     // A second subscription would charge the customer twice for each scan
     if (await hasLiveSubscription(customerId)) {
       return NextResponse.json(
-        { error: 'You already have a subscription. Use Manage Billing to update it.' },
+        { error: 'You already have a subscription. Reload this page to manage it.' },
         { status: 409 }
       )
     }
@@ -52,7 +52,7 @@ export async function POST() {
     const session = await getStripe().checkout.sessions.create({
       customer: customerId,
       mode: 'subscription',
-      line_items: getCheckoutLineItems(),
+      line_items: await getCheckoutLineItems(),
       success_url: `${appUrl}/dashboard/billing?billing=success`,
       cancel_url: `${appUrl}/dashboard/billing?billing=canceled`,
       subscription_data: { metadata: { supabase_user_id: user.id, app: 'elendil' } },

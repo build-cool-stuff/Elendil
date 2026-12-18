@@ -245,7 +245,7 @@ function Results({ data, days }: { data: Analytics; days: number }) {
         <Card variant="glass" className="p-4 md:p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-white font-semibold">Top suburbs</h3>
-            <Link href="/dashboard/map" className="text-sm text-white underline underline-offset-4">
+            <Link href="/dashboard/map" className="-my-3 py-3 text-sm text-white underline underline-offset-4">
               Open map
             </Link>
           </div>
@@ -264,7 +264,7 @@ function Results({ data, days }: { data: Analytics; days: number }) {
         </Card>
 
         <Card variant="glass" className="p-4 md:p-6">
-          <h3 className="text-white font-semibold mb-4">Campaigns</h3>
+          <h3 className="text-white font-semibold mb-4">QR codes</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-white">
               <thead>

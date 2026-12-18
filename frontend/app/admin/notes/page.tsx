@@ -108,6 +108,7 @@ export default function AdminNotesPage() {
   }
 
   const deleteNote = async (id: string) => {
+    if (!confirm("Delete this note?")) return
     try {
       await fetch(`/api/admin/notes/${id}`, { method: "DELETE" })
       setNotes((prev) => prev.filter((n) => n.id !== id))
@@ -121,12 +122,12 @@ export default function AdminNotesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Notes</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-white">Notes</h1>
           <p className="text-white/75 text-sm mt-1">Personal notes and reminders</p>
         </div>
         <Button
-          variant="glass"
-          className="h-10 px-4 bg-blue-500/20 hover:bg-blue-500/30"
+          variant="glass-solid"
+          className="h-11 shrink-0 px-4"
           onClick={createNote}
           disabled={isCreating}
         >
@@ -143,21 +144,23 @@ export default function AdminNotesPage() {
               type="text"
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
+              aria-label="Note title"
               placeholder="Note title"
-              className="w-full h-11 px-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-all text-sm font-medium"
+              className="w-full h-11 px-4 min-w-0 rounded-lg border border-white/25 bg-black/25 text-white placeholder:text-white/55 text-sm font-medium"
               autoFocus
             />
             <textarea
               value={editContent}
               onChange={(e) => setEditContent(e.target.value)}
-              placeholder="Write your note..."
+              aria-label="Note"
+              placeholder="Write your note"
               rows={10}
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-all resize-y text-sm leading-relaxed font-mono"
+              className="w-full px-4 py-3 min-w-0 rounded-lg border border-white/25 bg-black/25 text-white placeholder:text-white/55 resize-y text-sm leading-relaxed font-mono"
             />
             <div className="flex gap-2">
               <Button
-                variant="glass"
-                className="h-10 px-6 bg-blue-500/20 hover:bg-blue-500/30"
+                variant="glass-solid"
+                className="h-11 shrink-0 px-6"
                 onClick={saveNote}
                 disabled={isSaving}
               >
@@ -183,7 +186,7 @@ export default function AdminNotesPage() {
         </div>
       ) : notes.length === 0 ? (
         <Card variant="glass" className="p-12 text-center">
-          <StickyNote className="h-10 w-10 mx-auto mb-3 text-white/20" />
+          <StickyNote className="h-10 w-10 mx-auto mb-3 text-white/60" />
           <p className="text-white/75">No notes yet. Create one to get started.</p>
         </Card>
       ) : (
@@ -206,26 +209,28 @@ export default function AdminNotesPage() {
                     {note.title || "Untitled"}
                   </h3>
                 </div>
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={(e) => { e.stopPropagation(); togglePin(note) }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/75 hover:text-yellow-400 hover:bg-white/10 transition-colors"
+                    className="h-11 w-11 rounded-lg flex items-center justify-center text-white/75 hover:text-yellow-400 hover:bg-white/10 transition-colors"
                     title={note.pinned ? "Unpin" : "Pin"}
+                    aria-label={`${note.pinned ? "Unpin" : "Pin"} ${note.title || "note"}`}
                   >
                     {note.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); deleteNote(note.id) }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white/75 hover:text-red-400 hover:bg-white/10 transition-colors"
+                    aria-label={`Delete ${note.title || "note"}`}
+                    className="h-11 w-11 rounded-lg flex items-center justify-center text-white/75 hover:text-red-400 hover:bg-white/10 transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
-              <p className="text-white/75 text-xs line-clamp-4 whitespace-pre-wrap">
+              <p className="text-white/80 text-sm line-clamp-4 whitespace-pre-wrap">
                 {note.content || "Empty note"}
               </p>
-              <p className="text-white/15 text-xs mt-3">
+              <p className="text-white/60 text-xs mt-3">
                 {new Date(note.updated_at).toLocaleDateString()}
               </p>
             </Card>

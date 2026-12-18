@@ -1,62 +1,51 @@
 /**
- * Single source of truth for prices.
+ * Price maths and wording, shared by server, Edge and browser (no SDK imports).
  *
- * Two models:
- * - per_scan: legacy, $20 AUD for each unique scan.
- * - plan: flat monthly fee with scans included, then a small overage fee.
- *
- * New checkouts use the plan only when STRIPE_PLAN_PRICE_ID,
- * STRIPE_OVERAGE_PRICE_ID and all three BILLING_PLAN_* numbers are set.
- * Until then the app keeps showing and charging the legacy price, so the
- * price on screen always matches the price in Stripe.
- *
- * Works in both Edge and Node (no SDK imports).
+ * A price has two parts: a flat amount each month and an amount for each scan.
+ * The admin sets both at /admin/pricing. See lib/stripe/pricing.ts.
  */
 
-export type Pricing =
-  | { model: 'per_scan'; per_scan_aud: number }
-  | { model: 'plan'; monthly_aud: number; included_scans: number; overage_aud: number }
-
-export const LEGACY_PRICING: Pricing = { model: 'per_scan', per_scan_aud: 20 }
-
-function readNumber(value: string | undefined): number | null {
-  if (!value?.trim()) return null
-  const n = Number(value)
-  return Number.isFinite(n) && n >= 0 ? n : null
+export interface Pricing {
+  flat_monthly_aud: number
+  per_scan_aud: number
 }
 
-/** The flat plan, or null when it is not fully configured. */
-export function getPlanPricing(): Pricing | null {
-  const monthly = readNumber(process.env.BILLING_PLAN_MONTHLY_AUD)
-  const included = readNumber(process.env.BILLING_PLAN_INCLUDED_SCANS)
-  const overage = readNumber(process.env.BILLING_PLAN_OVERAGE_AUD)
-  if (
-    !process.env.STRIPE_PLAN_PRICE_ID ||
-    !process.env.STRIPE_OVERAGE_PRICE_ID ||
-    monthly === null ||
-    included === null ||
-    overage === null
-  ) {
-    return null
-  }
-  return { model: 'plan', monthly_aud: monthly, included_scans: included, overage_aud: overage }
+/** The price before the first change in /admin/pricing (STRIPE_PRICE_ID) */
+export const ORIGINAL_PRICING: Pricing = { flat_monthly_aud: 0, per_scan_aud: 20 }
+
+/** Price an existing subscription pays. Customers keep the price they signed up for. */
+export function getSubscriptionPricing(
+  row: { flat_monthly_aud?: number | null; per_scan_aud?: number | null } | null | undefined
+): Pricing {
+  if (row?.flat_monthly_aud == null || row.per_scan_aud == null) return ORIGINAL_PRICING
+  return { flat_monthly_aud: Number(row.flat_monthly_aud), per_scan_aud: Number(row.per_scan_aud) }
 }
 
-/** Price offered to someone who subscribes today. */
-export function getOfferedPricing(): Pricing {
-  return getPlanPricing() ?? LEGACY_PRICING
+const roundCents = (amount: number) => Math.round(amount * 100) / 100
+
+/** Cost of the scans alone. This is what the spend limit applies to. */
+export function calculateScanSpend(pricing: Pricing, scans: number): number {
+  return roundCents(scans * pricing.per_scan_aud)
 }
 
-/** Price for an existing subscription, based on the Stripe price it holds. */
-export function getSubscriptionPricing(stripePriceId: string | null | undefined): Pricing {
-  if (!stripePriceId) return getOfferedPricing()
-  const plan = getPlanPricing()
-  return plan && stripePriceId === process.env.STRIPE_PLAN_PRICE_ID?.trim() ? plan : LEGACY_PRICING
-}
-
-/** Total cost in AUD for a number of billable scans in one period. */
+/** Total cost for one month */
 export function calculateSpend(pricing: Pricing, scans: number): number {
-  if (pricing.model === 'per_scan') return scans * pricing.per_scan_aud
-  const extra = Math.max(0, scans - pricing.included_scans)
-  return Math.round((pricing.monthly_aud + extra * pricing.overage_aud) * 100) / 100
+  return roundCents(pricing.flat_monthly_aud + scans * pricing.per_scan_aud)
+}
+
+/** $20 or $20.50 */
+export function formatAud(amount: number): string {
+  return new Intl.NumberFormat('en-AU', {
+    style: 'currency',
+    currency: 'AUD',
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  }).format(amount)
+}
+
+/** "$99 a month plus $0.50 per scan" */
+export function describePricing({ flat_monthly_aud, per_scan_aud }: Pricing): string {
+  const flat = `${formatAud(flat_monthly_aud)} a month`
+  const scan = `${formatAud(per_scan_aud)} per scan`
+  if (!per_scan_aud) return flat
+  return flat_monthly_aud ? `${flat} plus ${scan}` : scan
 }

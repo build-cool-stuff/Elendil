@@ -19,15 +19,12 @@ const buttonVariants = cva(
         ghost:
           "rounded-md hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
-        // Glassmorphic button variants - subtle buttons inside frosted containers
+        // Signed-in pages. glass-solid = main action, glass = everything else
         glass:
-          "rounded-xl bg-transparent text-white/70 hover:bg-white/10 hover:text-white transition-all duration-200 ease-out",
+          "rounded-lg border border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]",
         "glass-active":
-          "rounded-xl bg-white/15 text-white hover:bg-white/20 transition-all duration-200 ease-out",
-        "glass-outline":
-          "rounded-xl bg-transparent text-white/80 hover:bg-white/10 hover:text-white transition-all duration-200 ease-out",
-        "glass-solid":
-          "rounded-xl bg-white/10 hover:bg-white/15 text-white transition-all duration-200 ease-out",
+          "rounded-lg border border-white/40 bg-white/20 text-white hover:bg-white/25",
+        "glass-solid": "rounded-lg bg-blue-600 text-white hover:bg-blue-700",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

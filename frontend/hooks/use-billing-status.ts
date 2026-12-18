@@ -14,7 +14,10 @@ export interface BillingStatus {
   } | null
   usage: {
     scan_count: number
+    /** Flat price plus scans so far */
     accrued_spend_aud: number
+    /** Scans only. The spend limit applies to this. */
+    scan_spend_aud: number
     spend_cap_aud: number
     spend_cap_enabled: boolean
   }

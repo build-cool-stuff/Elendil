@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "../../lib/utils"
 
 const cardVariants = cva(
-  "flex flex-col gap-6 py-6",
+  "flex flex-col gap-4 py-6",
   {
     variants: {
       variant: {

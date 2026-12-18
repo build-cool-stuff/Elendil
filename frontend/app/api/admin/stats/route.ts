@@ -57,7 +57,7 @@ export async function GET() {
     // Pending dev tasks
     supabase.from('admin_tasks').select('*', { count: 'exact', head: true }).in('status', ['todo', 'in_progress']),
     // Paying subscriptions and what they were billed for
-    supabase.from('billing_subscriptions').select('user_id, stripe_price_id').in('status', ['active', 'trialing', 'past_due']),
+    supabase.from('billing_subscriptions').select('user_id, flat_monthly_aud, per_scan_aud').in('status', ['active', 'trialing', 'past_due']),
     supabase.from('scan_usage_events').select('user_id').gte('created_at', thirtyDaysAgo).limit(10000),
   ])
 
@@ -68,7 +68,7 @@ export async function GET() {
   }
   const revenue30d = (subscriptionsResult.data ?? []).reduce(
     (sum, row) =>
-      sum + calculateSpend(getSubscriptionPricing(row.stripe_price_id), scansByUser.get(row.user_id) ?? 0),
+      sum + calculateSpend(getSubscriptionPricing(row), scansByUser.get(row.user_id) ?? 0),
     0
   )
 

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@source "../node_modules/shared-components";
+@source "../../shared-components/components";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -120,10 +120,6 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    scrollbar-width: none;
-  }
-  *::-webkit-scrollbar {
-    display: none;
   }
   body {
     @apply bg-background text-foreground;
@@ -141,9 +137,8 @@
   }
 }
 
-/* Glass Card CSS Variables - can be adjusted in real-time */
+/* Glass Card CSS Variables */
 :root {
-  --glass-opacity: 0.25;
   --glass-blur: 20px;
   --glass-saturation: 180%;
 }
@@ -196,6 +191,87 @@
   box-shadow:
     0 12px 40px rgba(0, 0, 0, 0.15),
     inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+/* ------------------------------------------------------------------
+   Signed-in pages (dashboard and admin)
+   Glass is for the bars you move around with. Content sits on solid
+   cards over a still background, so numbers and text stay readable.
+   ------------------------------------------------------------------ */
+:root {
+  --app-bg: oklch(0.16 0.02 265);
+  --app-card: oklch(0.215 0.022 265);
+  --app-card-hover: oklch(0.25 0.025 265);
+  --app-line: oklch(1 0 0 / 12%);
+  --app-accent: oklch(0.7 0.15 255);
+}
+
+body:has(.app-surface) {
+  background: var(--app-bg);
+}
+
+.app-surface {
+  color-scheme: dark;
+  background:
+    radial-gradient(60rem 40rem at 0% 0%, oklch(0.45 0.16 258 / 35%), transparent 70%),
+    radial-gradient(40rem 30rem at 0% 100%, oklch(0.6 0.13 60 / 18%), transparent 70%),
+    var(--app-bg);
+  background-attachment: fixed;
+}
+
+.app-bar {
+  background: oklch(0.2 0.025 265 / 72%);
+  border-color: var(--app-line);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.app-surface [data-slot="card"] {
+  background: var(--app-card) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--app-line) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+
+/* The card gap already spaces these */
+.app-surface [data-slot="card"] > :is(h2, h3) {
+  margin-bottom: 0;
+}
+
+.app-surface a:hover > [data-slot="card"] {
+  background: var(--app-card-hover) !important;
+}
+
+.app-surface :is(a, button, input, select, textarea, summary):focus-visible,
+.app-bar :is(a, button):focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+/* Fingers need 44px. iPhones zoom the page on inputs under 16px. */
+@media (pointer: coarse) {
+  .app-surface [data-slot="button"],
+  .app-surface select {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-surface :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+
+/* Solid bars for people who ask for less see-through */
+@media (prefers-reduced-transparency: reduce) {
+  .app-bar {
+    background: var(--app-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 /* Clerk Glassmorphic Overrides - matching shared-components Card glass variant */

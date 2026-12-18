@@ -2,7 +2,7 @@
 
 ## Stack
 - Next.js 15 (App Router), React 19, TypeScript
-- Tailwind CSS v4, Radix UI, glassmorphic dark-mode UI
+- Tailwind CSS v4, Radix UI, dark-mode UI. Glass on landing, login and the app's nav bars only; signed-in content sits on solid cards (`.app-surface` in `globals.css`)
 - Clerk auth (embedded components, JWKS → Supabase Third-Party Auth)
 - Supabase PostgreSQL with RLS via `requesting_user_id()` (extracts Clerk JWT `sub`)
 - Edge Runtime on Vercel for all `/go/*` tracking routes
@@ -15,7 +15,7 @@
 - `frontend/` — Next.js app (all development happens here)
 - `shared-components/` — Radix UI wrapper package
 - `scripts/` — Utility scripts (seed-suburbs.ts)
-- `supabase/migrations/` — 14 SQL migrations (001–014)
+- `supabase/migrations/` — 15 SQL migrations (001–015)
 
 ## Commands
 ```bash
@@ -27,7 +27,7 @@ npx tsx scripts/seed-suburbs.ts  # Seed AU suburb data
 
 ## Code Style
 - Server Components by default; `"use client"` only for interactivity
-- kebab-case component files and directories (e.g., `billing-panel.tsx`, `sidebar-nav.tsx`)
+- kebab-case component files and directories (e.g., `billing-panel.tsx`, `app-shell.tsx`)
 - Validate with Zod before Server Actions / API mutations
 - Use `requesting_user_id()` in all RLS policies
 - Geist font family, OKLCH color tokens, dark-mode only
@@ -60,10 +60,9 @@ QR scan → GET /go/[slug] (Edge, <50ms)
 ```
 
 ## Key Files
-- Dashboard layout: `frontend/app/dashboard/layout.tsx` (Server) → `frontend/components/dashboard/dashboard-shell.tsx` (Client — WebGL shaders, sidebar, mobile drawer)
+- Dashboard layout: `frontend/app/dashboard/layout.tsx` (Server) → `frontend/components/dashboard/dashboard-shell.tsx` → `frontend/components/app-shell.tsx` (Client, shared with admin: sidebar, phone bottom bar, `PageHeader`)
 - Dashboard pages: `frontend/app/dashboard/` (nested routes: `page.tsx` redirects to `qr-codes/`, `qr-codes/`, `billing/`, `settings/`, `support/`, `map/`, `campaigns/`)
 - Dashboard error: `frontend/app/dashboard/error.tsx` (error boundary for all dashboard routes)
-- Sidebar nav: `frontend/components/dashboard/sidebar-nav.tsx` (Link-based routing with `usePathname()`)
 - QR redirect: `frontend/app/go/[slug]/route.ts` (Edge)
 - Bridge page: `frontend/app/go/[slug]/bridge/page.tsx` (Client)
 - Tracking endpoint: `frontend/app/api/go/[slug]/track/route.ts` (Edge)
@@ -73,8 +72,8 @@ QR scan → GET /go/[slug] (Edge, <50ms)
 - Supabase clients: `frontend/lib/supabase/` (client.ts=browser+Clerk JWT, server.ts=secret key, ensure-user.ts=sync, types.ts)
 - QR service: `frontend/lib/services/qr-code.service.ts`
 - Auth middleware: `frontend/middleware.ts` (also handles admin→/admin redirect + /dashboard→/dashboard/qr-codes redirect)
-- Admin panel: `frontend/app/admin/` (dashboard, users, billing, tickets, tasks, notes)
-- Admin API: `frontend/app/api/admin/` (stats, users, tickets, tasks, notes)
+- Admin panel: `frontend/app/admin/` (dashboard, users, pricing, billing, tickets, tasks, notes)
+- Admin API: `frontend/app/api/admin/` (stats, users, pricing, tickets, tasks, notes)
 - Admin auth: `frontend/lib/admin/auth.ts` (requireAdmin + checkAdminApi guards)
 - Admin shell: `frontend/components/admin/admin-shell.tsx` (sidebar + layout)
 
@@ -86,10 +85,10 @@ The dashboard uses Next.js App Router nested routes with a shared `layout.tsx`. 
 - `/dashboard/map` — Scan map (Leaflet + OpenStreetMap)
 - `/dashboard/campaigns` — Redirects to analytics until Meta OAuth exists
 - `/dashboard/billing` — Billing & usage panel (handles Stripe `?billing=success` callback)
-- `/dashboard/settings` — Meta Pixel, CAPI token, appearance
+- `/dashboard/settings` — Meta Pixel, CAPI token
 - `/dashboard/support` — Support tickets with replies
 
-The layout persists the WebGL shader background, sidebar nav, mobile drawer, and billing warnings across all tab navigations. Navigation uses `<Link>` with `usePathname()` for active state.
+The layout persists the nav bars and billing warnings across all tab navigations. Navigation uses `<Link>` with `usePathname()` for active state.
 
 ## Routes
 - **Public:** `/`, `/login`, `/signup`, `/go/[slug]`, `/go/[slug]/bridge`, `/privacy`, `/q/[code]` (old links, redirected to `/go`)
@@ -102,15 +101,15 @@ The layout persists the WebGL shader background, sidebar nav, mobile drawer, and
 ## Billing Architecture
 
 ### Pricing Model
-Prices live in `frontend/lib/billing/pricing.ts`. Never hardcode a price elsewhere.
-- **Flat plan + overage** turns on when `STRIPE_PLAN_PRICE_ID`, `STRIPE_OVERAGE_PRICE_ID` and the three `BILLING_PLAN_*` numbers are all set. The overage price uses the same meter, with a free first tier equal to the included scans.
-- Until then, and for old subscriptions, the legacy price below applies.
-
-**Legacy price**
-- **$20 AUD per unique scan** (first scan per device per campaign, deduplicated via `is_first_scan` cookie tracking)
+Never hardcode a price. The admin sets two numbers at `/admin/pricing`: a flat monthly price and a price per scan.
+- Each save makes new Stripe prices and adds a row to `price_changes`. The newest row is the price on offer. Rows are never edited, so the table is the history.
+- With no rows, the original price applies: $20 AUD per unique scan (`STRIPE_PRICE_ID`). That price must stay in Stripe, because new scan prices reuse its meter.
+- Customers keep the price they signed up for. It is copied to `billing_subscriptions.flat_monthly_aud` and `per_scan_aud`.
+- Maths and wording: `frontend/lib/billing/pricing.ts`. Stripe and database: `frontend/lib/stripe/pricing.ts`.
+- A unique scan is the first scan per device per campaign (`is_first_scan` cookie tracking)
 - **Configurable monthly spend cap** — per-user, default $5,000 AUD (toggle on/off + adjustable amount via dashboard)
-- **Billing cycle:** Monthly, in arrears (charged after usage accrues)
-- **No minimum:** Users pay $0 if they get no scans
+- The spend cap covers scan charges only, never the flat price
+- **Billing cycle:** Monthly. Flat price in advance, scans in arrears
 
 ### Stripe Integration
 - **Metered billing** via Stripe Billing Meter API (`stripe.billing.meterEvents.create()`)
@@ -146,7 +145,7 @@ customer.subscription.deleted webhook
 ```
 
 ### Degradation Triggers
-1. **Spend cap reached:** `spend_cap_enabled && accrued_spend >= spend_cap_amount_aud` (per-user, default $5,000 AUD) — resets next billing period
+1. **Spend cap reached:** `spend_cap_enabled && scan charges >= spend_cap_amount_aud` (per-user, default $5,000 AUD) — resets next billing period
 2. **Payment failed + grace expired:** 24-hour grace, then degraded by cron
 3. **Subscription canceled:** Immediate degradation (no grace for voluntary cancel)
 
@@ -208,6 +207,7 @@ When degraded, the dashboard shows "X leads missed since [date]" — counts `is_
 12. `012` — RLS on suburbs
 13. `013_security_hardening_and_analytics.sql` — Policy and view lockdown, `get_scan_analytics()`
 14. `014_grant_service_role.sql` — Server key access to billing, support and admin tables
+15. `015_price_changes.sql` — Price history and per-subscription price
 
 New tables may get no grants by default. Every migration that creates a table must `GRANT` to `service_role`.
 
@@ -227,7 +227,7 @@ NEXT_PUBLIC_ADMIN_USER_ID (same value, client-side admin UI toggle)
 ```
 
 ## What's Built
-QR gen + campaign CRUD, Edge redirect + bridge, BigDataCloud geo, Meta CAPI, Clerk auth + Supabase sync, cookie tracking, dashboard with filters + billing panel + billing warnings, landing page with WebGL shaders, Stripe metered billing ($20 AUD/scan, configurable spend cap with on/off toggle, 24h grace period, write-ahead meter events with retry queue, missed leads tracking, spend cap enforced at Edge redirect level), admin panel (users, billing, tickets, tasks, notes)
+QR gen + campaign CRUD, Edge redirect + bridge, BigDataCloud geo, Meta CAPI, Clerk auth + Supabase sync, cookie tracking, dashboard with filters + billing panel + billing warnings, landing page with WebGL shaders, Stripe billing (flat + per-scan price set by the admin, configurable spend cap with on/off toggle, 24h grace period, write-ahead meter events with retry queue, missed leads tracking, spend cap enforced at Edge redirect level), admin panel (users, billing, tickets, tasks, notes)
 
 ## Not Yet Built
 Meta OAuth flow, campaign attribution/ROI, custom domains, A/B testing
