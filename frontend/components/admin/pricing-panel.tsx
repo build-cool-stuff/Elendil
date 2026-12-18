@@ -144,14 +144,14 @@ function PriceForm({ data, onSaved }: { data: PricingData; onSaved: (data: Prici
           <legend className="sr-only">Free months</legend>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="font-medium">Free months for new accounts</p>
+              <p className="font-medium">Free months</p>
               <p className="mt-1 text-sm text-white/75">
                 {isFreeOn
-                  ? "New accounts pay nothing and get every feature. No card is needed."
-                  : "Off. New accounts must subscribe to get full tracking."}
+                  ? "Accounts pay nothing and get every feature. No card is needed."
+                  : "Off. Accounts must subscribe to get full tracking."}
               </p>
             </div>
-            <Switch label="Free months for new accounts" checked={isFreeOn} onChange={setIsFreeOn} />
+            <Switch label="Free months" checked={isFreeOn} onChange={setIsFreeOn} />
           </div>
           {isFreeOn && (
             <div className="flex items-center gap-3">
@@ -192,12 +192,12 @@ function PriceForm({ data, onSaved }: { data: PricingData; onSaved: (data: Prici
               </p>
               <p className="mt-1 font-medium">
                 {next.free_months > 0
-                  ? `New accounts get their ${describeFreeMonths(next.free_months)} free.`
-                  : "New accounts get no free months."}
+                  ? `Every account without a paid plan gets ${describeFreeMonths(next.free_months)}.`
+                  : "No free months for new accounts."}
               </p>
               <p className="mt-1 text-white/80">
                 {next.free_months > 0
-                  ? "Only accounts made from now on get this, once per email. After that they pay the price above if they add a card."
+                  ? "Existing accounts start now and new ones start when they join. Each account gets this once, and you cannot take it back. After that they pay the price above if they add a card."
                   : current.free_months > 0
                     ? "Accounts already in their free months keep them."
                     : "This applies to everyone who subscribes from now on."}

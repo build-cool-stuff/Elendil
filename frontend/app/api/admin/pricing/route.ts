@@ -63,7 +63,8 @@ export async function GET() {
 
 /**
  * POST /api/admin/pricing
- * Set the price and free months for new customers. Stripe first, then the database, so the
+ * Set the price for new customers and the free months. Saving free months also
+ * gives them to existing accounts, through a database trigger. Stripe first, then the database, so the
  * price on screen can never be one that Stripe does not have.
  */
 export async function POST(request: NextRequest) {

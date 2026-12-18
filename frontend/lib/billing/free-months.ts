@@ -1,8 +1,9 @@
 /**
- * Free months for new accounts. Shared by server, Edge and browser.
+ * Free months. Shared by server, Edge and browser.
  *
- * The database gives them when an account is made (migration 016). No card is
- * needed. While they run, nothing is charged and all features are on. If the
+ * The database gives them once per account: to existing accounts when the admin
+ * turns the offer on, and to new ones when they are made (migration 017). No
+ * card is needed. While they run, nothing is charged and all features are on. If the
  * customer adds a card early, Stripe holds the first charge until they end.
  */
 
@@ -72,5 +73,5 @@ function addMonths(date: Date, n: number): Date {
   return next
 }
 
-/** "first month" or "first 3 months" */
-export const describeFreeMonths = (n: number) => (n === 1 ? 'first month' : `first ${n} months`)
+/** "1 month free" or "3 months free" */
+export const describeFreeMonths = (n: number) => `${n} month${n === 1 ? '' : 's'} free`

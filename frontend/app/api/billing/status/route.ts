@@ -29,7 +29,7 @@ export async function GET() {
   // Get user with billing info — includes spend cap settings
   const { data: user, error: userError } = await supabase
     .from('users')
-    .select('id, stripe_customer_id, billing_active, grace_period_end, degraded_since, spend_cap_enabled, spend_cap_amount_aud, created_at, free_months, free_until, free_notice_seen_at, signup_price_id')
+    .select('id, stripe_customer_id, billing_active, grace_period_end, degraded_since, spend_cap_enabled, spend_cap_amount_aud, created_at, free_months, free_from, free_until, free_notice_seen_at, signup_price_id')
     .eq('clerk_id', clerkId)
     .single()
 
@@ -170,11 +170,11 @@ export async function GET() {
       .eq('status', 'waived')
     free = {
       months: user.free_months,
-      started_at: user.created_at,
+      started_at: user.free_from,
       ends_at: freeUntil,
       notice_seen: !!user.free_notice_seen_at,
       waived: calculateWaived(pricing, {
-        startedAt: user.created_at,
+        startedAt: user.free_from,
         freeMonths: user.free_months,
         scans: waivedScans ?? 0,
       }),

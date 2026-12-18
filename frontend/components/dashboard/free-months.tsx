@@ -17,7 +17,7 @@ const formatDate = (iso: string) =>
 
 const isFree = (billing: BillingStatus | null): billing is FreeBilling => !!billing?.free
 
-/** Shown once, the first time a new account with free months opens the dashboard */
+/** Shown once, the first time an account with free months opens the dashboard */
 export function FreeMonthsNotice() {
   const { billing, mutate } = useBillingStatus()
   const ref = useRef<HTMLDialogElement>(null)
@@ -49,7 +49,7 @@ export function FreeMonthsNotice() {
       <div className="space-y-6">
         <div>
           <h2 id="free-title" className="text-2xl font-semibold text-balance">
-            Your {describeFreeMonths(free.months)} {free.months === 1 ? "is" : "are"} free
+            You get {describeFreeMonths(free.months)}
           </h2>
           <p className="mt-2 text-white/85">
             All fees and charges are waived until {formatDate(free.ends_at)}. Every feature is on.
