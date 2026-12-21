@@ -12,7 +12,7 @@
 export const runtime = 'edge'
 
 import { NextRequest, NextResponse, after } from 'next/server'
-import { lookupCampaign, lookupSuburbByPostcode } from '@/lib/edge/supabase-edge'
+import { saveMetaTokenProblem, lookupCampaign, lookupSuburbByPostcode } from '@/lib/edge/supabase-edge'
 import {
   extractGeoFromHeaders,
   extractClientIP,
@@ -122,6 +122,7 @@ export async function GET(
               state: geo.state_code,
               fbcCookie: fbCookies.fbc,
               fbpCookie: fbCookies.fbp,
+              onTokenProblem: (message) => saveMetaTokenProblem(campaign.user_id, message),
             })
           : undefined,
       ])

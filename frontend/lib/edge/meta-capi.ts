@@ -5,7 +5,7 @@
  * @see https://developers.facebook.com/docs/marketing-api/conversions-api
  */
 
-import { decrypt, hashSHA256, type EncryptedData } from './encryption'
+import { decrypt, hashSHA256, generateEventId, type EncryptedData } from './encryption'
 
 /**
  * Meta CAPI event data
@@ -51,6 +51,96 @@ interface MetaCapiPayload {
 }
 
 /**
+ * Graph API version for every Meta call. v26.0 is supported until at least
+ * mid-2028; check https://developers.facebook.com/docs/graph-api/changelog/versions
+ * and bump this before it expires.
+ */
+export const META_GRAPH_VERSION = 'v26.0'
+const GRAPH_URL = `https://graph.facebook.com/${META_GRAPH_VERSION}`
+
+/** What Meta said, in words an agent can act on. */
+export interface MetaResult {
+  ok: boolean
+  /** Plain-English problem, when not ok */
+  message?: string
+  /** True when the token itself is the problem, so retrying will not help */
+  tokenProblem?: boolean
+  /** True only when Meta says the token itself is invalid (code 190) */
+  invalidToken?: boolean
+  /** Pixel name, from checkMetaConnection */
+  pixelName?: string
+}
+
+interface MetaApiError {
+  message?: string
+  code?: number
+  error_subcode?: number
+  error_user_msg?: string
+}
+
+/** Turn a Graph API error into a MetaResult. */
+function explainMetaError(error: MetaApiError | undefined, pixelId: string): MetaResult {
+  const code = error?.code
+  if (code === 190) {
+    return {
+      ok: false,
+      tokenProblem: true,
+      invalidToken: true,
+      message:
+        'Meta says this token is invalid, expired or was revoked. Generate a new one in Events Manager.',
+    }
+  }
+  if (code === 10 || (code !== undefined && code >= 200 && code < 300) || (code === 100 && error?.error_subcode === 33)) {
+    return {
+      ok: false,
+      tokenProblem: true,
+      message: `This token cannot send to Pixel ${pixelId}. Generate the token from that Pixel's Settings tab in Events Manager.`,
+    }
+  }
+  return {
+    ok: false,
+    message: error?.error_user_msg || error?.message || 'Meta returned an error.',
+  }
+}
+
+interface GraphBody {
+  error?: MetaApiError & { fbtrace_id?: string }
+  events_received?: number
+  name?: string
+}
+
+async function callGraph(
+  url: string,
+  init: RequestInit,
+  pixelId: string
+): Promise<{ result: MetaResult; body: GraphBody | null }> {
+  try {
+    const response = await fetch(url, { ...init, signal: AbortSignal.timeout(10000) })
+    const body = (await response.json().catch(() => null)) as GraphBody | null
+    if (!response.ok || body?.error) {
+      return { result: explainMetaError(body?.error, pixelId), body }
+    }
+    return { result: { ok: true }, body }
+  } catch {
+    return { result: { ok: false, message: 'Could not reach Meta. Try again in a minute.' }, body: null }
+  }
+}
+
+async function resolveToken(params: {
+  accessToken?: string
+  encryptedToken?: EncryptedData
+}): Promise<string | null> {
+  if (params.accessToken) return params.accessToken
+  if (!params.encryptedToken) return null
+  try {
+    return await decrypt(params.encryptedToken)
+  } catch (error) {
+    console.error('[Meta CAPI] Failed to decrypt access token:', error)
+    return null
+  }
+}
+
+/**
  * Send a Meta CAPI event. Never throws.
  * Call inside after() so the visitor does not wait for it.
  */
@@ -60,24 +150,11 @@ export async function fireMetaCapiEvent(params: {
   encryptedToken?: EncryptedData
   event: Omit<MetaCapiEvent, 'event_time'>
   testEventCode?: string
-}): Promise<void> {
-  // Decrypt access token if encrypted
-  let accessToken = params.accessToken
-  if (!accessToken && params.encryptedToken) {
-    try {
-      accessToken = await decrypt(params.encryptedToken)
-    } catch (error) {
-      console.error('[Meta CAPI] Failed to decrypt access token:', error)
-      return
-    }
-  }
-
+}): Promise<MetaResult> {
+  const accessToken = await resolveToken(params)
   if (!accessToken) {
-    console.error('[Meta CAPI] No access token available')
-    return
+    return { ok: false, message: 'No access token available' }
   }
-
-  const endpoint = `https://graph.facebook.com/v23.0/${params.pixelId}/events`
 
   const payload: MetaCapiPayload = {
     data: [
@@ -93,23 +170,64 @@ export async function fireMetaCapiEvent(params: {
     payload.test_event_code = params.testEventCode
   }
 
-  await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
+  const { result, body } = await callGraph(
+    `${GRAPH_URL}/${params.pixelId}/events`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(10000),
+    params.pixelId
+  )
+
+  if (!result.ok) {
+    console.error('[Meta CAPI] Event rejected:', result.message, body?.error?.fbtrace_id ?? '')
+  } else if (body?.events_received !== 1) {
+    console.error('[Meta CAPI] Unexpected response:', JSON.stringify(body))
+  }
+  return result
+}
+
+/**
+ * Check that a token can reach a Pixel, without sending an event.
+ *
+ * Meta does not document a token check for CAPI, so only an invalid token
+ * (code 190) is certain. Other refusals are reported as likely problems.
+ */
+export async function checkMetaConnection(pixelId: string, accessToken: string): Promise<MetaResult> {
+  const url = `${GRAPH_URL}/${pixelId}?fields=id,name&access_token=${encodeURIComponent(accessToken)}`
+  const { result, body } = await callGraph(url, { method: 'GET' }, pixelId)
+  return result.ok ? { ok: true, pixelName: body?.name } : result
+}
+
+/**
+ * Send one test QRCodeScan event that shows up in Events Manager > Test Events.
+ * Meta still counts test events, so this sends exactly one.
+ */
+export async function sendMetaTestEvent(params: {
+  pixelId: string
+  accessToken: string
+  testEventCode: string
+  sourceUrl: string
+  ipAddress: string
+  userAgent: string
+}): Promise<MetaResult> {
+  return fireMetaCapiEvent({
+    pixelId: params.pixelId,
+    accessToken: params.accessToken,
+    testEventCode: params.testEventCode,
+    event: {
+      event_name: 'QRCodeScan',
+      event_id: generateEventId(),
+      event_source_url: params.sourceUrl,
+      action_source: 'website',
+      user_data: {
+        client_ip_address: params.ipAddress,
+        client_user_agent: params.userAgent,
+      },
+      custom_data: { content_type: 'qr_code', campaign_name: 'Elendil test event' },
+    },
   })
-    .then(async (response) => {
-      if (!response.ok) {
-        const error = await response.text()
-        console.error('[Meta CAPI] Error response:', error)
-      }
-    })
-    .catch((error) => {
-      console.error('[Meta CAPI] Failed to send event:', error)
-    })
 }
 
 /**
@@ -180,6 +298,8 @@ export async function fireQRCodeScanEvent(params: {
   fbcCookie?: string | null
   fbpCookie?: string | null
   testEventCode?: string
+  /** Called when Meta refuses the token, so the agent can be told */
+  onTokenProblem?: (message: string) => Promise<void>
 }): Promise<void> {
   const userData = await buildMetaUserData({
     ipAddress: params.ipAddress,
@@ -192,7 +312,7 @@ export async function fireQRCodeScanEvent(params: {
     fbpCookie: params.fbpCookie,
   })
 
-  await fireMetaCapiEvent({
+  const result = await fireMetaCapiEvent({
     pixelId: params.pixelId,
     accessToken: params.accessToken,
     encryptedToken: params.encryptedToken,
@@ -210,6 +330,10 @@ export async function fireQRCodeScanEvent(params: {
       },
     },
   })
+
+  if (result.tokenProblem && result.message && params.onTokenProblem) {
+    await params.onTokenProblem(result.message).catch(() => {})
+  }
 }
 
 /**

@@ -11,7 +11,7 @@ export const runtime = 'edge'
 
 import { NextRequest, NextResponse, after } from 'next/server'
 import { z } from 'zod'
-import { lookupCampaign } from '@/lib/edge/supabase-edge'
+import { saveMetaTokenProblem, lookupCampaign } from '@/lib/edge/supabase-edge'
 import { extractClientIP, extractGeoFromHeaders, getStateName } from '@/lib/edge/geo'
 import { parseUserAgent } from '@/lib/edge/user-agent'
 import { getOrCreateVisitorId, calculateCookieExpiry } from '@/lib/edge/cookies'
@@ -108,6 +108,7 @@ export async function POST(
             state: geo.state_code,
             fbcCookie: fbCookies.fbc,
             fbpCookie: fbCookies.fbp,
+            onTokenProblem: (message) => saveMetaTokenProblem(campaign.user_id, message),
           })
         : undefined,
     ])

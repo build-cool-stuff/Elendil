@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react"
 import { Card, Button } from "shared-components"
 import { PageHeader } from "@/components/app-shell"
-import { Facebook, ExternalLink } from "lucide-react"
+import { Facebook, ExternalLink, AlertTriangle } from "lucide-react"
+import { MetaSetupGuide } from "./meta-setup-guide"
 
 export function SettingsPanel() {
   const [metaPixelId, setMetaPixelId] = useState("")
@@ -14,7 +15,15 @@ export function SettingsPanel() {
   const [isSavingPixel, setIsSavingPixel] = useState(false)
   const [pixelSaveStatus, setPixelSaveStatus] = useState<{ type: "success" | "error"; message: string } | null>(null)
   const [isSavingToken, setIsSavingToken] = useState(false)
-  const [tokenSaveStatus, setTokenSaveStatus] = useState<{ type: "success" | "error"; message: string } | null>(null)
+  const [tokenSaveStatus, setTokenSaveStatus] = useState<{ type: "success" | "error" | "warning"; message: string } | null>(null)
+  const [capiError, setCapiError] = useState<{ message: string; at: string | null } | null>(null)
+  const [testCode, setTestCode] = useState("")
+  const [isSendingTest, setIsSendingTest] = useState(false)
+  const [testStatus, setTestStatus] = useState<{ type: "success" | "error"; message: string } | null>(null)
+
+  const applyCapiError = (data: { meta_capi_error?: string | null; meta_capi_error_at?: string | null }) => {
+    setCapiError(data.meta_capi_error ? { message: data.meta_capi_error, at: data.meta_capi_error_at ?? null } : null)
+  }
 
   // Fetch user settings on mount
   useEffect(() => {
@@ -27,6 +36,7 @@ export function SettingsPanel() {
           setMetaPixelId(data.meta_pixel_id || "")
           setOriginalPixelId(data.meta_pixel_id || "")
           setIsCapiTokenSet(!!data.meta_access_token_set)
+          applyCapiError(data)
         }
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return
@@ -59,10 +69,12 @@ export function SettingsPanel() {
       }
 
       setOriginalPixelId(data.meta_pixel_id || "")
-      setPixelSaveStatus({ type: "success", message: data.message })
-
-      // Clear success message after 3 seconds
-      setTimeout(() => setPixelSaveStatus(null), 3000)
+      if (data.warning) {
+        setPixelSaveStatus({ type: "error", message: data.warning })
+      } else {
+        setPixelSaveStatus({ type: "success", message: data.message })
+        setTimeout(() => setPixelSaveStatus(null), 3000)
+      }
     } catch {
       setPixelSaveStatus({ type: "error", message: "Failed to save settings" })
     } finally {
@@ -91,9 +103,13 @@ export function SettingsPanel() {
       }
 
       setIsCapiTokenSet(!!data.meta_access_token_set)
+      applyCapiError(data)
       setMetaCapiToken("")
-      setTokenSaveStatus({ type: "success", message: "Token saved" })
-      setTimeout(() => setTokenSaveStatus(null), 3000)
+      if (data.warning) {
+        setTokenSaveStatus({ type: "warning", message: data.warning })
+      } else {
+        setTokenSaveStatus({ type: "success", message: `Token saved. ${data.message}.` })
+      }
     } catch {
       setTokenSaveStatus({ type: "error", message: "Failed to save token" })
     } finally {
@@ -120,7 +136,9 @@ export function SettingsPanel() {
       }
 
       setIsCapiTokenSet(!!data.meta_access_token_set)
+      applyCapiError(data)
       setMetaCapiToken("")
+      setTestStatus(null)
       setTokenSaveStatus({ type: "success", message: "Token removed" })
       setTimeout(() => setTokenSaveStatus(null), 3000)
     } catch {
@@ -130,7 +148,33 @@ export function SettingsPanel() {
     }
   }
 
+  const sendTestEvent = async () => {
+    if (!testCode.trim()) return
+    setIsSendingTest(true)
+    setTestStatus(null)
+    try {
+      const res = await fetch("/api/user/settings/meta-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ test_event_code: testCode.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setTestStatus({ type: "error", message: data.error || "Meta did not accept the test event" })
+        return
+      }
+      setCapiError(null)
+      setTestStatus({ type: "success", message: data.message })
+    } catch {
+      setTestStatus({ type: "error", message: "Could not send the test event" })
+    } finally {
+      setIsSendingTest(false)
+    }
+  }
+
   const hasPixelIdChanged = metaPixelId.trim() !== originalPixelId
+  const statusColor = (type: "success" | "error" | "warning") =>
+    type === "success" ? "text-green-400" : type === "warning" ? "text-amber-300" : "text-red-400"
 
   return (
     <div className="space-y-6">
@@ -256,16 +300,26 @@ export function SettingsPanel() {
               </div>
             )}
             {tokenSaveStatus && (
-              <p className={`text-sm mt-2 ${tokenSaveStatus.type === "success" ? "text-green-400" : "text-red-400"}`}>
-                {tokenSaveStatus.message}
-              </p>
+              <p className={`text-sm mt-2 ${statusColor(tokenSaveStatus.type)}`}>{tokenSaveStatus.message}</p>
+            )}
+            {isCapiTokenSet && capiError && (
+              <div className="mt-3 flex gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-red-300 mt-0.5" />
+                <div>
+                  <p className="text-red-200 text-sm font-medium">Meta is refusing your token, so server events are not arriving</p>
+                  <p className="text-red-200/90 text-sm">
+                    {capiError.message}
+                    {capiError.at && ` (last seen ${new Date(capiError.at).toLocaleString("en-AU")})`}
+                  </p>
+                </div>
+              </div>
             )}
             <p className="text-white/75 text-sm mt-2">
               Sends scans to Meta from our server too, so you still count people whose browser blocks the Pixel. We encrypt the token.
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
               <a
-                href="https://developers.facebook.com/docs/marketing-api/conversions-api/get-started#access-token"
+                href="https://developers.facebook.com/docs/marketing-api/conversions-api/get-started"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-sm text-blue-300 underline underline-offset-4 hover:text-blue-200 transition-colors"
@@ -283,10 +337,46 @@ export function SettingsPanel() {
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
-            {isCapiTokenSet && (
+            {isCapiTokenSet && !capiError && (
               <p className="text-green-200 text-xs mt-1">Token saved.</p>
             )}
           </div>
+
+          {isCapiTokenSet && originalPixelId && (
+            <div className="pt-2">
+              <label htmlFor="test-code" className="text-white/80 font-medium text-sm block mb-2">
+                Send a test event
+              </label>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input
+                  id="test-code"
+                  type="text"
+                  autoComplete="off"
+                  value={testCode}
+                  onChange={(e) => setTestCode(e.target.value.replace(/[^A-Za-z0-9]/g, ""))}
+                  placeholder="TEST12345"
+                  className="h-12 shrink-0 px-4 sm:flex-1 min-w-0 rounded-lg border border-white/25 bg-black/25 text-white placeholder:text-white/55"
+                />
+                <Button
+                  variant="glass"
+                  className="h-12 px-6"
+                  onClick={sendTestEvent}
+                  disabled={isSendingTest || !testCode.trim()}
+                >
+                  {isSendingTest ? "Sending..." : "Send test"}
+                </Button>
+              </div>
+              {testStatus && (
+                <p className={`text-sm mt-2 ${statusColor(testStatus.type)}`}>{testStatus.message}</p>
+              )}
+              <p className="text-white/75 text-sm mt-2">
+                In Events Manager, open your Pixel, go to the Test events tab and copy the code shown there. A
+                QRCodeScan event marked Server should appear within a minute.
+              </p>
+            </div>
+          )}
+
+          <MetaSetupGuide />
         </div>
       </Card>
 

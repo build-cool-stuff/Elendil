@@ -246,3 +246,15 @@ export async function lookupSuburbByPostcode(
     state: data.state,
   }
 }
+
+/**
+ * Remember that Meta refused a user's CAPI token, so Settings can show it.
+ * Never throws: scans must not depend on this (or on migration 018).
+ */
+export async function saveMetaTokenProblem(userId: string, message: string): Promise<void> {
+  const { error } = await createEdgeClient()
+    .from('users')
+    .update({ meta_capi_error: message, meta_capi_error_at: new Date().toISOString() })
+    .eq('id', userId)
+  if (error) console.error('[Edge] Could not save Meta token problem:', error.message)
+}

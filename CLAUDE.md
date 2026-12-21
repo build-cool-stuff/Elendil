@@ -15,7 +15,7 @@
 - `frontend/` — Next.js app (all development happens here)
 - `shared-components/` — Radix UI wrapper package
 - `scripts/` — Utility scripts (seed-suburbs.ts)
-- `supabase/migrations/` — 17 SQL migrations (001–017)
+- `supabase/migrations/` — 18 SQL migrations (001–018)
 
 ## Commands
 ```bash
@@ -85,7 +85,7 @@ The dashboard uses Next.js App Router nested routes with a shared `layout.tsx`. 
 - `/dashboard/map` — Scan map (Leaflet + OpenStreetMap)
 - `/dashboard/campaigns` — Redirects to analytics until Meta OAuth exists
 - `/dashboard/billing` — Billing & usage panel (handles Stripe `?billing=success` callback)
-- `/dashboard/settings` — Meta Pixel, CAPI token
+- `/dashboard/settings` — Meta Pixel, CAPI token (checked with Meta on save), test event, setup guide (`meta-setup-guide.tsx`). Graph API version: `META_GRAPH_VERSION` in `lib/edge/meta-capi.ts`
 - `/dashboard/support` — Support tickets with replies
 
 The layout persists the nav bars and billing warnings across all tab navigations. Navigation uses `<Link>` with `usePathname()` for active state.
@@ -214,6 +214,7 @@ When degraded, the dashboard shows "X leads missed since [date]" — counts `is_
 15. `015_price_changes.sql` — Price history and per-subscription price
 16. `016_free_months.sql` — Free months for new accounts (trigger on `users`), `waived` usage events
 17. `017_free_months_existing_accounts.sql` — Offer also covers existing accounts (trigger on `price_changes`)
+18. `018_meta_capi_status.sql` — `users.meta_capi_error`: last time Meta refused the CAPI token, shown in Settings
 
 New tables may get no grants by default. Every migration that creates a table must `GRANT` to `service_role`.
 
