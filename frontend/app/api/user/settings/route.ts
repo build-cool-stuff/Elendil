@@ -27,7 +27,7 @@ type Supabase = ReturnType<typeof createServerClient>
 async function getUserRow(supabase: Supabase, id: string) {
   return supabase
     .from("users")
-    .select("meta_pixel_id, meta_encrypted_access_token, meta_encryption_iv")
+    .select("meta_pixel_id, meta_encrypted_access_token, meta_encryption_iv, meta_encryption_version")
     .eq("id", id)
     .single()
 }
@@ -80,7 +80,7 @@ export async function PATCH(request: Request) {
 
   const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() }
   let warning: string | null = null
-  let connectedPixelName: string | null = null
+  let connected = false
   let tokenChanged = false
 
   if (body.meta_pixel_id !== undefined) {
@@ -103,7 +103,7 @@ export async function PATCH(request: Request) {
       if (check.invalidToken) {
         return NextResponse.json({ error: check.message }, { status: 400 })
       }
-      if (check.ok) connectedPixelName = check.pixelName ?? null
+      if (check.ok) connected = true
       else warning = `Saved, but Meta did not confirm it: ${check.message} Send a test event below to be sure.`
 
       try {
@@ -115,7 +115,7 @@ export async function PATCH(request: Request) {
       } catch (error) {
         console.error("[user/settings] Failed to encrypt Meta CAPI token:", error)
         return NextResponse.json(
-          { error: "Unable to encrypt access token. Check ENCRYPTION_KEY configuration." },
+          { error: "Could not save the token. Please try again, or contact support if it keeps happening." },
           { status: 500 }
         )
       }
@@ -131,7 +131,7 @@ export async function PATCH(request: Request) {
       const token = await decrypt({
         ciphertext: current.meta_encrypted_access_token,
         iv: current.meta_encryption_iv,
-        version: 1,
+        version: current.meta_encryption_version ?? 1,
       })
       const check = await checkMetaConnection(body.meta_pixel_id, token)
       if (check.tokenProblem) {
@@ -164,8 +164,8 @@ export async function PATCH(request: Request) {
     meta_access_token_set: !!(user?.meta_encrypted_access_token && user?.meta_encryption_iv),
     ...(await getCapiError(supabase, supabaseUserId)),
     warning,
-    message: connectedPixelName
-      ? `Connected to Meta Pixel "${connectedPixelName}"`
+    message: connected
+      ? `Meta accepted this token for Pixel ${pixelId}`
       : updateData.meta_pixel_id
         ? "Meta Pixel ID saved successfully"
         : "Settings saved successfully",

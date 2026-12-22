@@ -20,7 +20,7 @@ import { fetchPrecisionGeo, mergeWithVercelFallback } from '@/lib/edge/bigdatacl
 import { fireQRCodeScanEvent, extractFacebookCookies } from '@/lib/edge/meta-capi'
 import { recordScan } from '@/lib/edge/record-scan'
 import { verifyScanToken } from '@/lib/edge/scan-token'
-import { getScanCharge, isInGracePeriod } from '@/lib/stripe/billing-check'
+import { getScanCharge, isPremiumActive } from '@/lib/stripe/billing-check'
 
 const bodySchema = z.object({
   token: z.string().max(256),
@@ -62,7 +62,7 @@ export async function POST(
   const vercelGeo = extractGeoFromHeaders(headers)
   const sourceUrl = new URL(`/go/${slug}`, request.url).toString()
   // Billing can lapse between the redirect and this call
-  const isPremium = !!campaign.free_until || campaign.billing_active || isInGracePeriod(campaign)
+  const isPremium = await isPremiumActive(campaign)
 
   after(async () => {
     const geo = mergeWithVercelFallback(
@@ -114,5 +114,6 @@ export async function POST(
     ])
   })
 
-  return NextResponse.json({ success: true })
+  // The bridge fires the browser Pixel only with this, so fake visits cannot reach it
+  return NextResponse.json({ success: true, pixel_id: isPremium ? campaign.meta_pixel_id : null })
 }

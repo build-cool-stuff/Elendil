@@ -25,14 +25,50 @@ interface CampaignData {
   id: string
   name: string
   destination_url: string
-  pixel_id: string | null
   bridge_duration_ms: number
 }
+
+const MAX_WAIT_MS = 2000
+const PIXEL_SEND_MS = 300
 
 interface TrackingStatus {
   geoComplete: boolean
   pixelComplete: boolean
   scanRecorded: boolean
+}
+
+/**
+ * Add Meta's fbq stub and start downloading fbevents.js. Sends nothing by
+ * itself: events only go out after init, which waits for a verified scan.
+ */
+function loadPixelScript() {
+  if (typeof window === "undefined") return
+  const w = window as any
+    // Ensure fbq stub exists for immediate queueing
+    if (!w.fbq) {
+      const fbq = function (...args: any[]) {
+        if ((fbq as any).callMethod) {
+          return (fbq as any).callMethod.apply(fbq, args)
+        }
+        ;(fbq as any).queue.push(args)
+      } as any
+      fbq.queue = []
+      fbq.loaded = true
+      fbq.version = "2.0"
+      fbq.push = fbq
+      w.fbq = fbq
+      w._fbq = fbq
+    }
+
+    // Load Meta Pixel script once
+    if (!document.getElementById("meta-pixel-base")) {
+      const script = document.createElement("script")
+      script.id = "meta-pixel-base"
+      script.async = true
+      script.src = "https://connect.facebook.net/en_US/fbevents.js"
+      document.head.appendChild(script)
+    }
+
 }
 
 function BridgeContent() {
@@ -43,6 +79,8 @@ function BridgeContent() {
   const slug = params.slug as string
   const hasTracked = useRef(false)
   const redirectStartedAt = useRef<number>(0)
+  const pixelFired = useRef(false)
+  const [minTimeUp, setMinTimeUp] = useState(false)
 
   const [campaign, setCampaign] = useState<CampaignData | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -72,9 +110,10 @@ function BridgeContent() {
       .catch(() => setError("This link is no longer active"))
   }, [slug])
 
-  // Fire Meta Pixel (client-side)
-  const firePixel = useCallback(() => {
-    if (!campaign?.pixel_id) {
+  // Fire Meta Pixel (client-side). Only called with the Pixel ID /track returns
+  // for a verified scan on a paid plan.
+  const firePixel = useCallback((pixelId: string | null) => {
+    if (!campaign || !pixelId) {
       setTrackingStatus((prev) => ({ ...prev, pixelComplete: true }))
       return
     }
@@ -84,37 +123,13 @@ function BridgeContent() {
     }
 
     const w = window as any
-
-    // Ensure fbq stub exists for immediate queueing
-    if (!w.fbq) {
-      const fbq = function (...args: any[]) {
-        if ((fbq as any).callMethod) {
-          return (fbq as any).callMethod.apply(fbq, args)
-        }
-        ;(fbq as any).queue.push(args)
-      } as any
-      fbq.queue = []
-      fbq.loaded = true
-      fbq.version = "2.0"
-      fbq.push = fbq
-      w.fbq = fbq
-      w._fbq = fbq
-    }
-
-    // Load Meta Pixel script once
-    if (!document.getElementById("meta-pixel-base")) {
-      const script = document.createElement("script")
-      script.id = "meta-pixel-base"
-      script.async = true
-      script.src = "https://connect.facebook.net/en_US/fbevents.js"
-      document.head.appendChild(script)
-    }
+    loadPixelScript()
 
     const fbq = w.fbq as (...args: any[]) => void
-    const pixelInitKey = `__elendil_pixel_${campaign.pixel_id}`
+    const pixelInitKey = `__elendil_pixel_${pixelId}`
     if (!w[pixelInitKey]) {
-      fbq("init", campaign.pixel_id)
-      fbq("trackSingle", campaign.pixel_id, "PageView")
+      fbq("init", pixelId)
+      fbq("trackSingle", pixelId, "PageView")
       w[pixelInitKey] = true
     }
 
@@ -125,10 +140,11 @@ function BridgeContent() {
     }
 
     if (eventId) {
-      fbq("trackSingleCustom", campaign.pixel_id, "QRCodeScan", eventParams, { eventID: eventId })
+      fbq("trackSingleCustom", pixelId, "QRCodeScan", eventParams, { eventID: eventId })
     } else {
-      fbq("trackSingleCustom", campaign.pixel_id, "QRCodeScan", eventParams)
+      fbq("trackSingleCustom", pixelId, "QRCodeScan", eventParams)
     }
+    pixelFired.current = true
 
     setTrackingStatus((prev) => ({ ...prev, pixelComplete: true }))
   }, [campaign, eventId])
@@ -140,7 +156,7 @@ function BridgeContent() {
 
     try {
       // Call the precision tracking endpoint
-      await fetch(`/api/go/${slug}/track`, {
+      const res = await fetch(`/api/go/${slug}/track`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         keepalive: true,
@@ -149,6 +165,8 @@ function BridgeContent() {
           referrer: document.referrer || null,
         }),
       })
+      const data = res.ok ? await res.json().catch(() => null) : null
+      firePixel(typeof data?.pixel_id === "string" ? data.pixel_id : null)
 
       setTrackingStatus((prev) => ({
         ...prev,
@@ -157,6 +175,7 @@ function BridgeContent() {
       }))
     } catch (error) {
       console.error("Failed to record scan:", error)
+      firePixel(null)
       // Still mark as complete to allow redirect
       setTrackingStatus((prev) => ({
         ...prev,
@@ -164,40 +183,49 @@ function BridgeContent() {
         scanRecorded: true,
       }))
     }
-  }, [campaign, slug, token])
+  }, [campaign, slug, token, firePixel])
 
-  // Start tracking when campaign loads
+  // Start tracking when campaign loads; download the Pixel script meanwhile
   useEffect(() => {
     if (campaign) {
-      firePixel()
+      loadPixelScript()
       recordPrecisionScan()
     }
-  }, [campaign, firePixel, recordPrecisionScan])
+  }, [campaign, recordPrecisionScan])
 
-  // Auto-redirect after the configured bridge duration (minimum display time)
+  // Redirect once the minimum display time has passed and tracking is done,
+  // and never later than MAX_WAIT_MS so a slow network cannot strand the visitor
   useEffect(() => {
     if (!campaign) return
-
-    // Default to 800ms - optimal time for Meta Pixel + BigDataCloud API to complete
     const delayMs = campaign.bridge_duration_ms || 800
     redirectStartedAt.current = Date.now()
-
-    const timer = setTimeout(() => {
-      // replace(): Back returns to the camera app, not to this page
-      window.location.replace(campaign.destination_url)
-    }, delayMs)
-
-    return () => clearTimeout(timer)
+    const minTimer = setTimeout(() => setMinTimeUp(true), delayMs)
+    // replace(): Back returns to the camera app, not to this page
+    const maxTimer = setTimeout(() => window.location.replace(campaign.destination_url), MAX_WAIT_MS)
+    return () => {
+      clearTimeout(minTimer)
+      clearTimeout(maxTimer)
+    }
   }, [campaign])
+
+  useEffect(() => {
+    if (!campaign || !minTimeUp || !trackingStatus.pixelComplete || !trackingStatus.scanRecorded) return
+    // Give the Pixel a moment to send its queued events before leaving
+    const timer = setTimeout(
+      () => window.location.replace(campaign.destination_url),
+      pixelFired.current ? PIXEL_SEND_MS : 0
+    )
+    return () => clearTimeout(timer)
+  }, [campaign, minTimeUp, trackingStatus.pixelComplete, trackingStatus.scanRecorded])
 
   // Error state
   if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
         <div className="text-center p-8">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-white flex items-center justify-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-50 flex items-center justify-center">
             <svg
-              className="w-8 h-8 text-white"
+              className="w-8 h-8 text-red-500"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -210,9 +238,8 @@ function BridgeContent() {
               />
             </svg>
           </div>
-          <h1 className="text-xl font-semibold text-white mb-2">
-          </h1>
-          <p className="text-white">{error}</p>
+          <h1 className="text-xl font-semibold text-neutral-900 mb-2">Link not available</h1>
+          <p className="text-neutral-600">{error}</p>
         </div>
       </div>
     )
@@ -222,18 +249,18 @@ function BridgeContent() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-white">
       {/* Notice Banner - Transparency requirement satisfied */}
-      <div className="fixed top-0 left-0 right-0 bg-white border-b border-white">
+      <div className="fixed top-0 left-0 right-0 bg-white border-b border-neutral-200">
         <div className="max-w-2xl mx-auto px-4 py-2 flex items-center justify-between">
-          <p className="text-white text-xs">
+          <p className="text-neutral-600 text-xs">
             We use analytics to improve our services.{" "}
-            <span className="text-white">
+            <span className="text-neutral-500">
               Redirecting automatically...
             </span>
           </p>
           {campaign && (
             <button
               onClick={() => (window.location.href = campaign.destination_url)}
-              className="text-xs text-white hover:text-white underline transition-colors"
+              className="text-xs text-neutral-700 hover:text-neutral-900 underline transition-colors"
             >
               Skip
             </button>
@@ -245,8 +272,8 @@ function BridgeContent() {
       <div className="text-center p-8 max-w-sm w-full">
         {/* Loading spinner */}
         <div className="w-16 h-16 mx-auto mb-6 relative">
-          <div className="absolute inset-0 rounded-full border-4 border-white" />
-          <div className="absolute inset-0 rounded-full border-4 border-t-white animate-spin" />
+          <div className="absolute inset-0 rounded-full border-4 border-neutral-200" />
+          <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-neutral-900 animate-spin" />
           {/* Inner checkmark that appears when ready */}
           <div
             className={`absolute inset-0 flex items-center justify-center transition-opacity duration-300 ${
@@ -256,7 +283,7 @@ function BridgeContent() {
             }`}
           >
             <svg
-              className="w-8 h-8 text-white"
+              className="w-8 h-8 text-neutral-900"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -272,14 +299,14 @@ function BridgeContent() {
         </div>
 
         {/* Status text */}
-        <h1 className="text-lg font-medium text-white mb-2">
+        <h1 className="text-lg font-medium text-neutral-900 mb-2">
           {trackingStatus.geoComplete && trackingStatus.pixelComplete
             ? "Ready!"
             : "Preparing your destination..."}
         </h1>
 
         {campaign && (
-          <p className="text-white text-sm mb-6 truncate">
+          <p className="text-neutral-500 text-sm mb-6 truncate">
             {new URL(campaign.destination_url).hostname}
           </p>
         )}
@@ -288,7 +315,7 @@ function BridgeContent() {
         {campaign && (
           <button
             onClick={() => (window.location.href = campaign.destination_url)}
-            className="text-sm text-white hover:text-white transition-colors"
+            className="text-sm text-neutral-700 underline underline-offset-4 hover:text-neutral-900 transition-colors"
           >
             Click here if not redirected
           </button>
@@ -296,7 +323,7 @@ function BridgeContent() {
       </div>
 
       {/* Subtle branding */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 text-white text-xs">
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 text-neutral-400 text-xs">
         Powered by Elendil
       </div>
     </div>
@@ -309,8 +336,8 @@ export default function BridgePage() {
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-white">
           <div className="text-center">
-            <div className="w-12 h-12 mx-auto mb-4 border-4 border-white border-t-white rounded-full animate-spin" />
-            <p className="text-white">Loading...</p>
+            <div className="w-12 h-12 mx-auto mb-4 border-4 border-neutral-200 border-t-neutral-900 rounded-full animate-spin" />
+            <p className="text-neutral-600">Loading...</p>
           </div>
         </div>
       }

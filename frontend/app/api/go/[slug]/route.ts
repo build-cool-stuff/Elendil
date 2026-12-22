@@ -1,6 +1,7 @@
 /**
  * API endpoint for bridge page campaign data
- * Returns minimal campaign info needed for client-side pixel firing
+ * Returns the public campaign info the bridge page needs. The Pixel ID is not
+ * here: /track returns it only for a verified scan on a paid plan.
  *
  * Route: /api/go/[slug]
  * Runtime: Edge
@@ -31,7 +32,6 @@ export async function GET(
     id: campaign.id,
     name: campaign.name,
     destination_url: campaign.destination_url,
-    pixel_id: campaign.meta_pixel_id,
     bridge_duration_ms: campaign.bridge_duration_ms,
   })
 }

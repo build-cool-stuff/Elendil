@@ -47,37 +47,45 @@ export function MetaSetupGuide() {
             <a href={EVENTS_MANAGER} target="_blank" rel="noopener noreferrer" className="text-blue-300 underline underline-offset-4">
               Meta Events Manager
             </a>{" "}
-            with the Facebook account that runs your ads. If you have no Pixel yet, click Connect data, choose Web,
-            give it a name and create it. Meta may call it a dataset; it is the same thing.
+            with the Facebook account that runs your ads. At the top right, pick your business portfolio and ad account.
+            Then click Datasets on the left. If the list is empty, click Connect data, choose Web, give it a name and
+            create it. Meta now calls a Pixel a dataset; it is the same thing.
           </p>
         </Step>
 
         <Step n={2} title="Copy your Pixel ID">
           <p>
-            Pick your Pixel under Data sources. Its ID is the long number shown next to its name and on the Settings tab. Paste it into Pixel ID above and click Save.
+            Click your Pixel, then its Settings tab. Copy the number under Pixel ID, paste it into Pixel ID above and
+            click Save.
           </p>
         </Step>
 
         <Step n={3} title="Generate a Conversions API token">
           <p>
-            On the same Pixel, open the Settings tab and scroll to Conversions API. Under Set up manually (sometimes
-            labelled Set up direct integration), click Generate access token and follow the pop-up.
+            Stay on the Settings tab and scroll down to Conversions API. Skip Set up manually and its Get started
+            button. Under Set up direct integration, choose Set up without Dataset Quality API and click Generate
+            access token. (The Dataset Quality API option is fine too,
+            but Meta warns it cannot be turned off later.)
           </p>
           <p>
-            Copy the whole token straight away; Meta shows it only once. Paste it into Conversions API token above and
-            click Save. We check it with Meta before saving.
+            The token appears in a grey box. Copy all of it straight away; Meta does not keep it. Paste it into
+            Conversions API token above and click Save. We check it with Meta before saving.
           </p>
           <p>
-            No Generate access token link? Meta only shows it to people with full control of the business portfolio.
-            Ask your business admin to make you an admin, or to generate the token for you.
+            No Generate access token button? Meta only shows it to people with full control of the business portfolio.
+            Ask your business admin to give you full control, or to generate the token for you.
           </p>
         </Step>
 
         <Step n={4} title="Send a test event">
           <p>
-            In Events Manager, open your Pixel and click the Test events tab. Copy the test code (it looks like
-            TEST12345), paste it into Send a test event above and click Send test. A QRCodeScan event marked Server
-            should appear in Meta within a minute.
+            In Events Manager, open your Pixel and click the Test events tab. Open Confirm that your server&apos;s
+            events are set up correctly and copy the code after test_event_code (it looks like TEST12345). Leave that
+            page open.
+          </p>
+          <p>
+            Paste the code into Send a test event above and click Send test. Within a minute, a QRCodeScan event
+            marked Server and Processed should appear on Meta&apos;s Test events page.
           </p>
         </Step>
 

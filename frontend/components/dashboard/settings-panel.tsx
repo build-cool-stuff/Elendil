@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import { Card, Button } from "shared-components"
 import { PageHeader } from "@/components/app-shell"
 import { Facebook, ExternalLink, AlertTriangle } from "lucide-react"
@@ -13,13 +14,15 @@ export function SettingsPanel() {
   const [isCapiTokenSet, setIsCapiTokenSet] = useState(false)
   const [isLoadingPixel, setIsLoadingPixel] = useState(true)
   const [isSavingPixel, setIsSavingPixel] = useState(false)
-  const [pixelSaveStatus, setPixelSaveStatus] = useState<{ type: "success" | "error"; message: string } | null>(null)
+  const [pixelSaveStatus, setPixelSaveStatus] = useState<{ type: "success" | "error" | "warning"; message: string } | null>(null)
   const [isSavingToken, setIsSavingToken] = useState(false)
   const [tokenSaveStatus, setTokenSaveStatus] = useState<{ type: "success" | "error" | "warning"; message: string } | null>(null)
   const [capiError, setCapiError] = useState<{ message: string; at: string | null } | null>(null)
   const [testCode, setTestCode] = useState("")
   const [isSendingTest, setIsSendingTest] = useState(false)
   const [testStatus, setTestStatus] = useState<{ type: "success" | "error"; message: string } | null>(null)
+  // Scans only go to Meta on a paid plan or during free months. null until billing loads
+  const [metaPause, setMetaPause] = useState<null | "none" | "cap" | "payment" | "plan">(null)
 
   const applyCapiError = (data: { meta_capi_error?: string | null; meta_capi_error_at?: string | null }) => {
     setCapiError(data.meta_capi_error ? { message: data.meta_capi_error, at: data.meta_capi_error_at ?? null } : null)
@@ -46,6 +49,16 @@ export function SettingsPanel() {
       }
     }
     fetchSettings()
+    fetch("/api/billing/status", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return
+        if (!data.degraded) setMetaPause("none")
+        else if (data.billing_active) setMetaPause("cap")
+        else if (["past_due", "unpaid"].includes(data.subscription?.status)) setMetaPause("payment")
+        else setMetaPause("plan")
+      })
+      .catch(() => {})
     return () => controller.abort()
   }, [])
 
@@ -70,7 +83,7 @@ export function SettingsPanel() {
 
       setOriginalPixelId(data.meta_pixel_id || "")
       if (data.warning) {
-        setPixelSaveStatus({ type: "error", message: data.warning })
+        setPixelSaveStatus({ type: "warning", message: data.warning })
       } else {
         setPixelSaveStatus({ type: "success", message: data.message })
         setTimeout(() => setPixelSaveStatus(null), 3000)
@@ -221,12 +234,13 @@ export function SettingsPanel() {
               </div>
             )}
             {pixelSaveStatus && (
-              <p className={`text-sm mt-2 ${pixelSaveStatus.type === "success" ? "text-green-400" : "text-red-400"}`}>
+              <p className={`text-sm mt-2 ${statusColor(pixelSaveStatus.type)}`}>
                 {pixelSaveStatus.message}
               </p>
             )}
             <p className="text-white/75 text-sm mt-2">
-              Find your Pixel ID in Meta Events Manager under Data Sources. Once saved, each scan is sent to your Pixel.
+              In Meta Events Manager, open Datasets, click your Pixel, then its Settings tab. The setup guide below
+              walks through it.
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
               <a
@@ -250,7 +264,7 @@ export function SettingsPanel() {
             </div>
           </div>
 
-          {originalPixelId && (
+          {originalPixelId && metaPause === "none" && (
             <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-3 flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center">
                 <svg className="w-4 h-4 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -260,6 +274,24 @@ export function SettingsPanel() {
               <div>
                 <p className="text-green-300 text-sm font-medium">Pixel Active</p>
                 <p className="text-green-200 text-xs">Scans are sent to Meta</p>
+              </div>
+            </div>
+          )}
+
+          {originalPixelId && metaPause && metaPause !== "none" && (
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex gap-3">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
+              <div>
+                <p className="text-amber-200 text-sm font-medium">Saved, but scans are not going to Meta yet</p>
+                <p className="text-amber-100/90 text-sm">
+                  {metaPause === "cap" && "You have reached your monthly spend limit, so scans are not sent to Meta until next month or until you raise the limit in "}
+                  {metaPause === "payment" && "Your last payment did not go through, so scans are not sent to Meta. Update your card in "}
+                  {metaPause === "plan" && "Sending scans to Meta is part of the paid plan. Subscribe in "}
+                  <Link href="/dashboard/billing" className="underline underline-offset-4">
+                    Billing
+                  </Link>
+                  . You can still finish setup and send a test event now.
+                </p>
               </div>
             </div>
           )}
@@ -275,7 +307,11 @@ export function SettingsPanel() {
                 <input
                   id="capi-token"
                   type="password"
-                  autoComplete="off"
+                  autoComplete="new-password"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
+                  data-form-type="other"
                   value={metaCapiToken}
                   onChange={(e) => setMetaCapiToken(e.target.value)}
                   placeholder="Paste the token from Meta"
@@ -353,7 +389,8 @@ export function SettingsPanel() {
                   type="text"
                   autoComplete="off"
                   value={testCode}
-                  onChange={(e) => setTestCode(e.target.value.replace(/[^A-Za-z0-9]/g, ""))}
+                  onChange={(e) => setTestCode(e.target.value)}
+                  maxLength={100}
                   placeholder="TEST12345"
                   className="h-12 shrink-0 px-4 sm:flex-1 min-w-0 rounded-lg border border-white/25 bg-black/25 text-white placeholder:text-white/55"
                 />
@@ -370,8 +407,9 @@ export function SettingsPanel() {
                 <p className={`text-sm mt-2 ${statusColor(testStatus.type)}`}>{testStatus.message}</p>
               )}
               <p className="text-white/75 text-sm mt-2">
-                In Events Manager, open your Pixel, go to the Test events tab and copy the code shown there. A
-                QRCodeScan event marked Server should appear within a minute.
+                In Events Manager, open your Pixel, click Test events, then open Confirm that your server&apos;s events
+                are set up correctly and copy the code. Keep that page open: a QRCodeScan event marked Server should
+                appear on it within a minute.
               </p>
             </div>
           )}

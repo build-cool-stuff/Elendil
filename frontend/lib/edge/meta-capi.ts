@@ -67,8 +67,6 @@ export interface MetaResult {
   tokenProblem?: boolean
   /** True only when Meta says the token itself is invalid (code 190) */
   invalidToken?: boolean
-  /** Pixel name, from checkMetaConnection */
-  pixelName?: string
 }
 
 interface MetaApiError {
@@ -189,15 +187,43 @@ export async function fireMetaCapiEvent(params: {
 }
 
 /**
- * Check that a token can reach a Pixel, without sending an event.
+ * Check that a token can send events to a Pixel, without recording anything.
  *
- * Meta does not document a token check for CAPI, so only an invalid token
- * (code 190) is certain. Other refusals are reported as likely problems.
+ * Tokens made in Events Manager cannot read the Pixel itself, so instead we
+ * send one event dated 8 days ago. Meta refuses any request holding an event
+ * older than 7 days and processes none of it, but it checks the token and the
+ * Pixel first: a "too old" refusal means the token works.
  */
 export async function checkMetaConnection(pixelId: string, accessToken: string): Promise<MetaResult> {
-  const url = `${GRAPH_URL}/${pixelId}?fields=id,name&access_token=${encodeURIComponent(accessToken)}`
-  const { result, body } = await callGraph(url, { method: 'GET' }, pixelId)
-  return result.ok ? { ok: true, pixelName: body?.name } : result
+  const eightDaysAgo = Math.floor(Date.now() / 1000) - 8 * 24 * 60 * 60
+  const { result, body } = await callGraph(
+    `${GRAPH_URL}/${pixelId}/events`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        access_token: accessToken,
+        // Safety net: if Meta ever accepted the old event, it lands in Test events only
+        test_event_code: 'TEST00000',
+        data: [
+          {
+            event_name: 'ElendilConnectionCheck',
+            event_time: eightDaysAgo,
+            action_source: 'website',
+            event_source_url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://elendil.app'}/connection-check`,
+            user_data: { client_user_agent: 'Elendil connection check' },
+          },
+        ],
+      }),
+    },
+    pixelId
+  )
+  if (result.ok || result.tokenProblem) return result
+  // "Event timestamp too old" (100/2804003): token and Pixel passed, nothing recorded
+  const error = body?.error
+  if (error?.code === 100 && error?.error_subcode === 2804003) return { ok: true }
+  console.error('[Meta CAPI] Connection check unclear:', JSON.stringify(error))
+  return result
 }
 
 /**

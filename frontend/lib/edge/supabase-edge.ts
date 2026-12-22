@@ -256,5 +256,7 @@ export async function saveMetaTokenProblem(userId: string, message: string): Pro
     .from('users')
     .update({ meta_capi_error: message, meta_capi_error_at: new Date().toISOString() })
     .eq('id', userId)
+    // At most one write an hour per user, so a broken token does not write on every scan
+    .or(`meta_capi_error_at.is.null,meta_capi_error_at.lt.${new Date(Date.now() - 3600_000).toISOString()}`)
   if (error) console.error('[Edge] Could not save Meta token problem:', error.message)
 }

@@ -12,7 +12,10 @@ const bodySchema = z.object({
   test_event_code: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9]{4,32}$/, "Copy the test code from Events Manager > Test Events, e.g. TEST12345."),
+    .max(100)
+    // People often copy Meta's whole line ("test_event_code: TEST12345"); keep the code
+    .transform((v) => v.match(/TEST\d+/i)?.[0]?.toUpperCase() ?? v)
+    .pipe(z.string().regex(/^TEST\d{1,28}$/, "Copy the test code from Events Manager > Test events. It starts with TEST, e.g. TEST12345.")),
 })
 
 /**
@@ -35,7 +38,7 @@ export async function POST(request: Request) {
   const supabase = createServerClient()
   const { data: user, error } = await supabase
     .from("users")
-    .select("meta_pixel_id, meta_encrypted_access_token, meta_encryption_iv")
+    .select("meta_pixel_id, meta_encrypted_access_token, meta_encryption_iv, meta_encryption_version")
     .eq("id", supabaseUserId)
     .single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
@@ -49,7 +52,7 @@ export async function POST(request: Request) {
     accessToken = await decrypt({
       ciphertext: user.meta_encrypted_access_token,
       iv: user.meta_encryption_iv,
-      version: 1,
+      version: user.meta_encryption_version ?? 1,
     })
   } catch {
     return NextResponse.json({ error: "Could not read your saved token. Paste it again." }, { status: 500 })
@@ -71,6 +74,6 @@ export async function POST(request: Request) {
 
   await setCapiError(supabase, supabaseUserId, null)
   return NextResponse.json({
-    message: "Meta received the test event. It should appear in Test Events within a minute.",
+    message: `Meta accepted the test event for code ${parsed.data.test_event_code}. Check that it appears on the Test events page.`,
   })
 }
